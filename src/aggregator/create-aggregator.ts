@@ -2,6 +2,7 @@ import Fastify, { type FastifyBaseLogger, type FastifyInstance, type RawServerDe
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Provider } from "../core/provider.ts";
+import { rebuildViewsFromOtherProvider } from "./ingest.ts";
 import { createProviderBPoller } from "./poll-provider-b.ts";
 import { registerReadRoutes } from "./read-routes.ts";
 import { registerWebhookRoutes } from "./webhook-routes.ts";
@@ -28,6 +29,11 @@ export function createAggregator(options: AggregatorOptions) {
 
   http.get("/health", async () => ({ ok: true }));
   const primaryProvider = options.primaryProvider ?? aggregatorDefaults.primaryProvider;
+  // Before the first request: a view still built from the previous primary provider is rebuilt (ADR 0004 lock).
+  // If the database is down this only logs; such a view is rebuilt on the next applied update instead.
+  http.addHook("onReady", () =>
+    rebuildViewsFromOtherProvider(db, primaryProvider).catch((err) => console.error("view rebuild failed", err)),
+  );
   registerReadRoutes(http, db, primaryProvider);
   registerWebhookRoutes(http, db, primaryProvider);
 

@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { z } from "zod";
 import type { ballFields, Provider, snapshotFields } from "../core/provider.ts";
@@ -161,6 +161,20 @@ export function ingest(db: NodePgDatabase, primaryProvider: Provider, update: Up
     }
     return { kind: "processed", ...outcome };
   });
+}
+
+/** Rebuilds every client view built from another provider, e.g. after PRIMARY_PROVIDER changed and a restart. */
+export async function rebuildViewsFromOtherProvider(db: NodePgDatabase, primaryProvider: Provider) {
+  const outdated = await db
+    .select({ matchId: clientView.matchId })
+    .from(clientView)
+    .where(ne(clientView.primaryProvider, primaryProvider));
+  for (const { matchId } of outdated) {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${matchId}))`);
+      await rebuildClientView(tx, matchId, primaryProvider);
+    });
+  }
 }
 
 type Tx = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
