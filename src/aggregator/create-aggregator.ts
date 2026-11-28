@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Provider } from "../core/provider.ts";
+import { createProviderBPoller } from "./poll-provider-b.ts";
 import { registerReadRoutes } from "./read-routes.ts";
 import { registerWebhookRoutes } from "./webhook-routes.ts";
 
@@ -23,10 +24,19 @@ export function createAggregator(options: AggregatorOptions) {
   registerReadRoutes(http, db, primaryProvider);
   registerWebhookRoutes(http, db, primaryProvider);
 
+  const poller = createProviderBPoller(
+    db,
+    primaryProvider,
+    options.providerBUrl ?? "http://localhost:4002",
+    options.pollIntervalMs ?? 2000,
+  );
+
   return {
     http,
-    // ponytail: no-op until the Provider B poller lands (ticket 06)
-    pollOnce: async () => {},
+    /** One poll tick against Provider B. */
+    pollOnce: poller.pollOnce,
+    /** Delay before the next tick: the poll interval, or the backoff after a failed tick. */
+    nextPollDelayMs: poller.nextDelayMs,
     close: async () => {
       await http.close();
       await db.$client.end();
