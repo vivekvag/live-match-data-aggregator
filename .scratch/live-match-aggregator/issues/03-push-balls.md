@@ -4,13 +4,13 @@
 
 **Blocked by:** 02 (Push snapshots)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A delivery's ball part is applied when the ball id is new or its revision is higher; otherwise stale
-- [ ] Deliveries with only a snapshot, only a ball, or both are accepted; the reply reports snapshot and ball outcomes separately
-- [ ] The client view includes the primary provider's balls sorted by sequence
-- [ ] GET /matches/:id/commentary returns one entry per ball (ball id, sequence, revision, innings, over, ball, text, occurred-at); [] before any ball
-- [ ] Tests: commentary correction replaces text and keeps one entry
-- [ ] Test: an older snapshot arriving after a newer one keeps the newer score while its late ball appears in sequence order
-- [ ] Test: a delivery with a stale snapshot and a new ball reports snapshot stale, ball applied
-- [ ] Test: two concurrent deliveries adding different balls to the same match both appear in the commentary
+- [x] A delivery's ball part is applied when the ball id is new or its revision is higher; otherwise stale
+- [x] Deliveries with only a snapshot, only a ball, or both are accepted; the reply reports snapshot and ball outcomes separately
+- [x] The client view includes the primary provider's balls sorted by sequence
+- [x] GET /matches/:id/commentary returns one entry per ball (ball id, sequence, revision, innings, over, ball, text, occurred-at); [] before any ball
+- [x] Tests: commentary correction replaces text and keeps one entry
+- [x] Test: an older snapshot arriving after a newer one keeps the newer score while its late ball appears in sequence order
+- [x] Test: a delivery with a stale snapshot and a new ball reports snapshot stale, ball applied
+- [x] Test: two concurrent deliveries adding different balls to the same match both appear in the commentary
