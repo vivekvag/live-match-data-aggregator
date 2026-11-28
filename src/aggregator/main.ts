@@ -13,12 +13,17 @@ const aggregator = createAggregator({
 await aggregator.http.listen({ port: Number(process.env.PORT ?? 3000), host: "0.0.0.0" });
 console.log(`aggregator listening on ${process.env.PORT ?? 3000}`);
 
-// ponytail: fixed interval; backoff on failure arrives with the poller (ticket 06)
-const timer = setInterval(() => void aggregator.pollOnce().catch(console.error), pollIntervalMs);
+// Each tick schedules the next after it finishes, so ticks never overlap and backoff applies.
+let timer: NodeJS.Timeout;
+const tick = async () => {
+  await aggregator.pollOnce().catch(console.error);
+  timer = setTimeout(tick, aggregator.nextPollDelayMs());
+};
+timer = setTimeout(tick, 0);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, async () => {
-    clearInterval(timer);
+    clearTimeout(timer);
     await aggregator.close();
     process.exit(0);
   });
