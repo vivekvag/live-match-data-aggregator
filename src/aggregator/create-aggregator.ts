@@ -3,6 +3,7 @@ import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fas
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Provider } from "../core/provider.ts";
 import { registerReadRoutes } from "./read-routes.ts";
+import { registerWebhookRoutes } from "./webhook-routes.ts";
 
 export type AggregatorOptions = {
   databaseUrl: string;
@@ -18,7 +19,9 @@ export function createAggregator(options: AggregatorOptions) {
   http.setSerializerCompiler(serializerCompiler);
 
   http.get("/health", async () => ({ ok: true }));
-  registerReadRoutes(http, db, options.primaryProvider ?? "provider-a");
+  const primaryProvider = options.primaryProvider ?? "provider-a";
+  registerReadRoutes(http, db, primaryProvider);
+  registerWebhookRoutes(http, db, primaryProvider);
 
   return {
     http,

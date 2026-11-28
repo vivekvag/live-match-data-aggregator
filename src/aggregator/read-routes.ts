@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { FastifyInstance, FastifyBaseLogger, RawServerDefault } from "fastify";
+import type { FastifyReply, FastifyRequest, FastifyInstance, FastifyBaseLogger, RawServerDefault } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { providers, type Provider } from "../core/provider.ts";
 import { clientView, match } from "../db/schema.ts";
 
-type Http = FastifyInstance<RawServerDefault, any, any, FastifyBaseLogger, ZodTypeProvider>;
+export type Http = FastifyInstance<RawServerDefault, any, any, FastifyBaseLogger, ZodTypeProvider>;
 
 const scoreSummary = z
   .object({ innings: z.number(), runs: z.number(), wickets: z.number(), overs: z.string() })
@@ -20,6 +20,16 @@ const matchSummary = z.object({
 });
 
 const matchDetail = matchSummary.extend({
+  servingProvider: z.enum(providers),
+  occurredAt: z.iso.datetime().nullable(),
+});
+
+const matchScore = z.object({
+  status: z.string().nullable(),
+  innings: z.number().nullable(),
+  runs: z.number().nullable(),
+  wickets: z.number().nullable(),
+  overs: z.string().nullable(),
   servingProvider: z.enum(providers),
   occurredAt: z.iso.datetime().nullable(),
 });
@@ -38,12 +48,22 @@ function summarise(m: typeof match.$inferSelect, v: ViewRow) {
   };
 }
 
+/** Sets the ETag from the view version(s); true when the client copy is current and a 304 was sent. */
+function notModified(req: FastifyRequest, reply: FastifyReply, versions: (number | undefined)[]) {
+  const etag = `"v${versions.map((v) => v ?? 0).join("-")}"`;
+  reply.header("etag", etag);
+  if (req.headers["if-none-match"] !== etag) return false;
+  reply.code(304).send();
+  return true;
+}
+
 export function registerReadRoutes(http: Http, db: NodePgDatabase, primaryProvider: Provider) {
   const readMatches = () =>
     db.select().from(match).leftJoin(clientView, eq(clientView.matchId, match.id)).orderBy(match.id);
 
-  http.get("/matches", { schema: { response: { 200: z.array(matchSummary) } } }, async () => {
+  http.get("/matches", { schema: { response: { 200: z.array(matchSummary) } } }, async (req, reply) => {
     const rows = await readMatches();
+    if (notModified(req, reply, rows.map((r) => r.client_view?.viewVersion))) return reply;
     return rows.map((r) => summarise(r.match, r.client_view));
   });
 
@@ -59,8 +79,34 @@ export function registerReadRoutes(http: Http, db: NodePgDatabase, primaryProvid
       const [row] = await readMatches().where(eq(match.id, req.params.id));
       if (!row) return reply.code(404).send({ error: "match not found" });
       const v = row.client_view;
+      if (notModified(req, reply, [v?.viewVersion])) return reply;
       return {
         ...summarise(row.match, v),
+        servingProvider: (v?.servingProvider as Provider | undefined) ?? primaryProvider,
+        occurredAt: v?.snapshotOccurredAt?.toISOString() ?? null,
+      };
+    },
+  );
+
+  http.get(
+    "/matches/:id/score",
+    {
+      schema: {
+        params: z.object({ id: z.string() }),
+        response: { 200: matchScore, 404: notFound },
+      },
+    },
+    async (req, reply) => {
+      const [row] = await readMatches().where(eq(match.id, req.params.id));
+      if (!row) return reply.code(404).send({ error: "match not found" });
+      const v = row.client_view;
+      if (notModified(req, reply, [v?.viewVersion])) return reply;
+      return {
+        status: v?.status ?? null,
+        innings: v?.innings ?? null,
+        runs: v?.runs ?? null,
+        wickets: v?.wickets ?? null,
+        overs: v?.overs ?? null,
         servingProvider: (v?.servingProvider as Provider | undefined) ?? primaryProvider,
         occurredAt: v?.snapshotOccurredAt?.toISOString() ?? null,
       };
