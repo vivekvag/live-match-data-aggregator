@@ -107,7 +107,7 @@ A single aggregator process backed by Postgres that ingests one match from both 
 - **Poller** for Provider B: fetches score and commentary each tick, applies each through the ingestion service independently, and backs off on failure.
 - **Client view builder**: builds the served view from the primary provider's snapshot and balls only, with commentary sorted by that provider's sequence, and bumps a view version.
 - **Read API**: serves the client view rows.
-- **Aggregator factory**: `createAggregator({ databaseUrl, providerBUrl, pollIntervalMs, primaryProvider })` (primary provider defaults to Provider A) returns `{ http, pollOnce, close }`. The production entry point wraps it with a listener and a poll timer; tests use it directly.
+- **Aggregator factory**: `createAggregator({ databaseUrl, providerBUrl, primaryProvider })` (primary provider defaults to Provider A) returns `{ http, pollOnce, close }`. `pollOnce()` never throws and returns the count of failed polls in a row; the entry point turns that into the next wait with `nextPollDelayMs`. The production entry point wraps it with a listener and a poll timer; tests use it directly.
 - **Fake Provider A**: a CLI that replays a named JSON scenario (ordered list of deliveries, optional delay before each) to a configurable webhook URL.
 - **Fake Provider B**: an HTTP server exposing the README's score and commentary endpoints over a fixed list of frames (score body plus commentary body, or "fail with 503"), plus control endpoints to advance and reset, and an optional auto-advance interval for demos.
 
@@ -166,7 +166,7 @@ About two pages answering each required topic: database choice, data model, conc
 
 ## Testing Decisions
 
-- **One seam.** Every test drives the aggregator through `createAggregator()`: HTTP requests via Fastify inject, `pollOnce()` for Provider B, and `close()` plus a fresh `createAggregator()` for restarts. Tests assert only what a provider or client observes (reply status and body, and read API responses), never table contents or internal functions.
+- **One seam.** Every test drives the aggregator through `createAggregator()`: HTTP requests via Fastify inject, `pollOnce()` for Provider B, and `close()` plus a fresh `createAggregator()` for restarts. Tests assert only what a provider or client observes (reply status and body, and read API responses), never table contents or internal functions. Exception: `error` and `rejected` outcomes have no API surface, so a few tests read the inbound record log for them.
 - Real Postgres from docker compose, using a separate test database reset before each test file. Vitest as the runner.
 - Poll tests set Provider B as the primary provider so its stored state is observable through the normal read API; production keeps Provider A as primary.
 - Fake Provider B runs in-process during tests and is advanced with its control endpoint. Fake Provider A's scenario files are loaded and their deliveries posted through the seam, so tests and demo share one source of truth.
