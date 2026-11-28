@@ -1,4 +1,27 @@
 import { bigserial, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import type { Provider, SnapshotStatus } from "../core/provider.ts";
+
+export type InboundKind = "delivery" | "poll-score" | "poll-commentary";
+export type PartOutcome = "applied" | "stale" | "absent";
+/** Null only inside the ingest transaction, before the outcome is known. */
+export type InboundOutcome =
+  | "unknown-match"
+  | "duplicate"
+  | "rejected"
+  | "error"
+  | { snapshot: PartOutcome; ball: PartOutcome };
+
+/** One ball as served in the client view's commentary list. */
+export type BallView = {
+  ballId: string;
+  sequence: number;
+  revision: number;
+  innings: number;
+  over: number;
+  ball: number;
+  text: string;
+  occurredAt: string | null;
+};
 
 export const match = pgTable("match", {
   id: text().primaryKey(),
@@ -8,7 +31,7 @@ export const match = pgTable("match", {
 export const providerMatch = pgTable(
   "provider_match",
   {
-    provider: text().notNull(),
+    provider: text().$type<Provider>().notNull(),
     providerMatchId: text().notNull(),
     matchId: text()
       .notNull()
@@ -19,18 +42,18 @@ export const providerMatch = pgTable(
 
 export const inboundRecord = pgTable("inbound_record", {
   id: bigserial({ mode: "number" }).primaryKey(),
-  provider: text().notNull(),
-  kind: text().notNull(),
+  provider: text().$type<Provider>().notNull(),
+  kind: text().$type<InboundKind>().notNull(),
   deliveryId: text(),
   body: jsonb().notNull(),
-  outcome: jsonb(),
+  outcome: jsonb().$type<InboundOutcome>(),
   receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
 export const processedDelivery = pgTable(
   "processed_delivery",
   {
-    provider: text().notNull(),
+    provider: text().$type<Provider>().notNull(),
     deliveryId: text().notNull(),
     processedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -43,10 +66,10 @@ export const snapshot = pgTable(
     matchId: text()
       .notNull()
       .references(() => match.id),
-    provider: text().notNull(),
+    provider: text().$type<Provider>().notNull(),
     sequence: integer().notNull(),
     revision: integer().notNull(),
-    status: text().notNull(),
+    status: text().$type<SnapshotStatus>().notNull(),
     innings: integer().notNull(),
     runs: integer().notNull(),
     wickets: integer().notNull(),
@@ -63,7 +86,7 @@ export const ball = pgTable(
     matchId: text()
       .notNull()
       .references(() => match.id),
-    provider: text().notNull(),
+    provider: text().$type<Provider>().notNull(),
     ballId: text().notNull(),
     sequence: integer().notNull(),
     revision: integer().notNull(),
@@ -80,14 +103,14 @@ export const clientView = pgTable("client_view", {
   matchId: text()
     .primaryKey()
     .references(() => match.id),
-  servingProvider: text().notNull(),
-  status: text(),
+  primaryProvider: text().$type<Provider>().notNull(),
+  status: text().$type<SnapshotStatus>(),
   innings: integer(),
   runs: integer(),
   wickets: integer(),
   overs: text(),
   snapshotOccurredAt: timestamp({ withTimezone: true }),
-  commentary: jsonb().notNull().default([]),
+  commentary: jsonb().$type<BallView[]>().notNull().default([]),
   viewVersion: integer().notNull().default(0),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });

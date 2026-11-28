@@ -1,43 +1,20 @@
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
-import type { Provider } from "../core/provider.ts";
-import { inboundRecord, providerMatch } from "../db/schema.ts";
-import { ingest, recordRejected, type InboundKind } from "./ingest.ts";
-
-const count = z.number().int().nonnegative();
-const counter = z.number().int().positive();
+import { ballFields, snapshotFields, type Provider } from "../core/provider.ts";
+import { inboundRecord, providerMatch, type InboundKind } from "../db/schema.ts";
+import { ingest, recordRejected } from "./ingest.ts";
 
 const scoreResponse = z.object({
   provider: z.literal("provider-b"),
   providerMatchId: z.string().min(1),
-  snapshot: z.object({
-    sequence: counter,
-    revision: counter,
-    status: z.enum(["scheduled", "live", "innings_break", "completed", "abandoned"]),
-    innings: counter,
-    runs: count,
-    wickets: count,
-    overs: z.string(),
-    asOf: z.iso.datetime(),
-  }),
+  snapshot: snapshotFields.extend({ asOf: z.iso.datetime() }),
 });
 
 const commentaryResponse = z.object({
   provider: z.literal("provider-b"),
   providerMatchId: z.string().min(1),
-  items: z.array(
-    z.object({
-      ballId: z.string().min(1),
-      sequence: counter,
-      revision: counter,
-      innings: counter,
-      over: count,
-      ball: count,
-      text: z.string().max(2000),
-      occurredAt: z.iso.datetime(),
-    }),
-  ),
+  items: z.array(ballFields.extend({ occurredAt: z.iso.datetime() })),
 });
 
 const requestTimeoutMs = 1500;
@@ -89,13 +66,13 @@ export function createProviderBPoller(db: NodePgDatabase, primaryProvider: Provi
     ]);
     // Each part is applied on its own: a failed score does not hold back good commentary.
     if (score) {
-      const { asOf, ...s } = score.data.snapshot;
+      const { asOf, ...fields } = score.data.snapshot;
       await ingest(db, primaryProvider, {
         provider: "provider-b",
         kind: "poll-score",
         providerMatchId,
         body: score.body,
-        snapshot: { ...s, occurredAt: asOf },
+        snapshot: { ...fields, occurredAt: asOf },
       });
     }
     if (commentary) {

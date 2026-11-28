@@ -26,7 +26,7 @@ describe("walking skeleton", () => {
       name: "India vs Australia",
       status: null,
       score: null,
-      servingProvider: "provider-a",
+      primaryProvider: "provider-a",
       occurredAt: null,
     });
   });
@@ -35,7 +35,7 @@ describe("walking skeleton", () => {
     const b = createTestAggregator({ primaryProvider: "provider-b" });
     try {
       const res = await b.http.inject({ method: "GET", url: "/matches/match-1001" });
-      expect(res.json().servingProvider).toBe("provider-b");
+      expect(res.json().primaryProvider).toBe("provider-b");
     } finally {
       await b.close();
     }

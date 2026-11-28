@@ -1,32 +1,21 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { Provider } from "../core/provider.ts";
-import { ball, clientView, inboundRecord, processedDelivery, providerMatch, snapshot } from "../db/schema.ts";
+import type { z } from "zod";
+import type { ballFields, Provider, snapshotFields } from "../core/provider.ts";
+import {
+  ball,
+  clientView,
+  inboundRecord,
+  processedDelivery,
+  providerMatch,
+  snapshot,
+  type InboundKind,
+  type InboundOutcome,
+  type PartOutcome,
+} from "../db/schema.ts";
 
-export type PartOutcome = "applied" | "stale" | "absent";
-export type InboundKind = "delivery" | "poll-score" | "poll-commentary";
-
-export type SnapshotInput = {
-  sequence: number;
-  revision: number;
-  status: string;
-  innings: number;
-  runs: number;
-  wickets: number;
-  overs: string;
-  occurredAt: string | null;
-};
-
-export type BallInput = {
-  ballId: string;
-  sequence: number;
-  revision: number;
-  innings: number;
-  over: number;
-  ball: number;
-  text: string;
-  occurredAt: string | null;
-};
+export type SnapshotInput = z.infer<typeof snapshotFields> & { occurredAt: string | null };
+export type BallInput = z.infer<typeof ballFields> & { occurredAt: string | null };
 
 export type Update = {
   provider: Provider;
@@ -41,7 +30,7 @@ export type Update = {
   balls?: BallInput[];
 };
 
-export type IngestResult =
+export type IngestOutcome =
   | { kind: "unknown-match" }
   | { kind: "duplicate" }
   | { kind: "processed"; snapshot: PartOutcome; ball: PartOutcome };
@@ -49,22 +38,30 @@ export type IngestResult =
 /** Stores a body that failed validation, with outcome "rejected". */
 export async function recordRejected(
   db: NodePgDatabase,
-  r: { provider: Provider; kind: InboundKind; deliveryId?: string; body: unknown },
+  rejected: { provider: Provider; kind: InboundKind; deliveryId?: string; body: unknown },
 ) {
-  await db.insert(inboundRecord).values({ ...r, deliveryId: r.deliveryId ?? null, outcome: "rejected" });
+  await db
+    .insert(inboundRecord)
+    .values({ ...rejected, deliveryId: rejected.deliveryId ?? null, outcome: "rejected" });
 }
 
 /** The one ingestion entry for push and poll: one transaction, under the per-match advisory lock (ADR 0004). */
-export function ingest(db: NodePgDatabase, primaryProvider: Provider, u: Update): Promise<IngestResult> {
+export function ingest(db: NodePgDatabase, primaryProvider: Provider, update: Update): Promise<IngestOutcome> {
   return db.transaction(async (tx) => {
     const [mapped] = await tx
       .select({ matchId: providerMatch.matchId })
       .from(providerMatch)
-      .where(and(eq(providerMatch.provider, u.provider), eq(providerMatch.providerMatchId, u.providerMatchId)));
-    const record = (outcome: unknown) =>
+      .where(and(eq(providerMatch.provider, update.provider), eq(providerMatch.providerMatchId, update.providerMatchId)));
+    const record = (outcome: InboundOutcome | null) =>
       tx
         .insert(inboundRecord)
-        .values({ provider: u.provider, kind: u.kind, deliveryId: u.deliveryId ?? null, body: u.body, outcome })
+        .values({
+          provider: update.provider,
+          kind: update.kind,
+          deliveryId: update.deliveryId ?? null,
+          body: update.body,
+          outcome,
+        })
         .returning({ id: inboundRecord.id });
 
     if (!mapped) {
@@ -74,13 +71,13 @@ export function ingest(db: NodePgDatabase, primaryProvider: Provider, u: Update)
     const { matchId } = mapped;
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${matchId}))`);
     const [{ id }] = await record(null);
-    const setOutcome = (outcome: unknown) =>
+    const setOutcome = (outcome: InboundOutcome) =>
       tx.update(inboundRecord).set({ outcome }).where(eq(inboundRecord.id, id));
 
-    if (u.deliveryId !== undefined) {
+    if (update.deliveryId !== undefined) {
       const inserted = await tx
         .insert(processedDelivery)
-        .values({ provider: u.provider, deliveryId: u.deliveryId })
+        .values({ provider: update.provider, deliveryId: update.deliveryId })
         .onConflictDoNothing()
         .returning();
       if (!inserted.length) {
@@ -90,9 +87,9 @@ export function ingest(db: NodePgDatabase, primaryProvider: Provider, u: Update)
     }
 
     let snapshotOutcome: PartOutcome = "absent";
-    if (u.snapshot) {
-      const { occurredAt, ...s } = u.snapshot;
-      const row = { matchId, provider: u.provider, ...s, occurredAt: occurredAt ? new Date(occurredAt) : null };
+    if (update.snapshot) {
+      const { occurredAt, ...fields } = update.snapshot;
+      const row = { matchId, provider: update.provider, ...fields, occurredAt: occurredAt ? new Date(occurredAt) : null };
       const applied = await tx
         .insert(snapshot)
         .values(row)
@@ -107,8 +104,13 @@ export function ingest(db: NodePgDatabase, primaryProvider: Provider, u: Update)
     }
 
     let ballOutcome: PartOutcome = "absent";
-    for (const b of u.balls ?? []) {
-      const row = { matchId, provider: u.provider, ...b, occurredAt: b.occurredAt ? new Date(b.occurredAt) : null };
+    for (const incoming of update.balls ?? []) {
+      const row = {
+        matchId,
+        provider: update.provider,
+        ...incoming,
+        occurredAt: incoming.occurredAt ? new Date(incoming.occurredAt) : null,
+      };
       const applied = await tx
         .insert(ball)
         .values(row)
@@ -126,7 +128,7 @@ export function ingest(db: NodePgDatabase, primaryProvider: Provider, u: Update)
     const outcome = { snapshot: snapshotOutcome, ball: ballOutcome };
     await setOutcome(outcome);
 
-    if (u.provider === primaryProvider && (outcome.snapshot === "applied" || outcome.ball === "applied")) {
+    if (update.provider === primaryProvider && (outcome.snapshot === "applied" || outcome.ball === "applied")) {
       await rebuildClientView(tx, matchId, primaryProvider);
     }
     return { kind: "processed", ...outcome };
@@ -137,7 +139,7 @@ type Tx = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
 
 /** Rebuilds the served view from the primary provider's stored state and bumps the view version. */
 async function rebuildClientView(tx: Tx, matchId: string, primaryProvider: Provider) {
-  const [s] = await tx
+  const [stored] = await tx
     .select()
     .from(snapshot)
     .where(and(eq(snapshot.matchId, matchId), eq(snapshot.provider, primaryProvider)));
@@ -149,14 +151,17 @@ async function rebuildClientView(tx: Tx, matchId: string, primaryProvider: Provi
     .orderBy(ball.sequence);
   const view = {
     matchId,
-    servingProvider: primaryProvider,
-    status: s?.status ?? null,
-    innings: s?.innings ?? null,
-    runs: s?.runs ?? null,
-    wickets: s?.wickets ?? null,
-    overs: s?.overs ?? null,
-    snapshotOccurredAt: s?.occurredAt ?? null,
-    commentary: balls.map(({ matchId: _m, provider: _p, ...b }) => ({ ...b, occurredAt: b.occurredAt?.toISOString() ?? null })),
+    primaryProvider,
+    status: stored?.status ?? null,
+    innings: stored?.innings ?? null,
+    runs: stored?.runs ?? null,
+    wickets: stored?.wickets ?? null,
+    overs: stored?.overs ?? null,
+    snapshotOccurredAt: stored?.occurredAt ?? null,
+    commentary: balls.map(({ matchId: _matchId, provider: _provider, ...served }) => ({
+      ...served,
+      occurredAt: served.occurredAt?.toISOString() ?? null,
+    })),
     updatedAt: new Date(),
   };
   await tx

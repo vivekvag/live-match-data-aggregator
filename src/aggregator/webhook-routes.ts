@@ -1,40 +1,17 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import type { Provider } from "../core/provider.ts";
+import { ballFields, snapshotFields, type Provider } from "../core/provider.ts";
 import { ingest, recordRejected } from "./ingest.ts";
-import type { Http } from "./read-routes.ts";
-
-const count = z.number().int().nonnegative();
-const counter = z.number().int().positive();
+import type { Http } from "./create-aggregator.ts";
 
 export const providerADelivery = z.object({
   provider: z.literal("provider-a"),
   deliveryId: z.string().min(1),
   occurredAt: z.iso.datetime(),
   providerMatchId: z.string().min(1),
-  snapshot: z
-    .object({
-      sequence: counter,
-      revision: counter,
-      status: z.enum(["scheduled", "live", "innings_break", "completed", "abandoned"]),
-      innings: counter,
-      runs: count,
-      wickets: count,
-      overs: z.string(),
-    })
-    .optional(),
-  commentary: z
-    .object({
-      ballId: z.string().min(1),
-      sequence: counter,
-      revision: counter,
-      innings: counter,
-      over: count,
-      ball: count,
-      text: z.string().max(2000),
-    })
-    .optional(),
+  snapshot: snapshotFields.optional(),
+  commentary: ballFields.optional(),
 });
 
 const part = z.enum(["applied", "stale", "absent"]);

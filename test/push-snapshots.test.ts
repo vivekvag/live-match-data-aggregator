@@ -50,7 +50,7 @@ describe("push snapshots from Provider A", () => {
       name: "India vs Australia",
       status: "live",
       score: { innings: 1, runs: 10, wickets: 2, overs: "1.1" },
-      servingProvider: "provider-a",
+      primaryProvider: "provider-a",
       occurredAt: "2026-10-22T14:00:04.000Z",
     });
     expect((await get("/matches")).json()).toEqual([
@@ -177,7 +177,7 @@ describe("Provider A scenarios", () => {
       runs: 99,
       wickets: 2,
       overs: "12.5",
-      servingProvider: "provider-a",
+      primaryProvider: "provider-a",
       occurredAt: "2026-10-22T14:03:35.000Z",
     });
     expect((await commentary()).map((b: { ballId: string }) => b.ballId)).toEqual([

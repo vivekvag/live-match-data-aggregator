@@ -24,6 +24,6 @@ it("with Provider A as primary, polling B does not change the served view", asyn
   const before = await view();
   expect(await aggregator.pollOnce()).toBe(0); // the poll itself succeeded
   expect(await view()).toEqual(before);
-  expect(before.score).toMatchObject({ runs: null, servingProvider: "provider-a" });
+  expect(before.score).toMatchObject({ runs: null, primaryProvider: "provider-a" });
   expect(before.commentary).toEqual([]);
 });

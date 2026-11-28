@@ -1,0 +1,1 @@
+ALTER TABLE "client_view" RENAME COLUMN "serving_provider" TO "primary_provider";

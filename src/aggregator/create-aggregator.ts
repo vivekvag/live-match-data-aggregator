@@ -1,10 +1,12 @@
-import Fastify from "fastify";
+import Fastify, { type FastifyBaseLogger, type FastifyInstance, type RawServerDefault } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Provider } from "../core/provider.ts";
 import { createProviderBPoller } from "./poll-provider-b.ts";
 import { registerReadRoutes } from "./read-routes.ts";
 import { registerWebhookRoutes } from "./webhook-routes.ts";
+
+export type Http = FastifyInstance<RawServerDefault, any, any, FastifyBaseLogger, ZodTypeProvider>;
 
 export const aggregatorDefaults = {
   providerBUrl: "http://localhost:4002",

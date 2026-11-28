@@ -39,7 +39,7 @@ describe("poll Provider B (B is primary)", () => {
       runs: 94,
       wickets: 2,
       overs: "12.3",
-      servingProvider: "provider-b",
+      primaryProvider: "provider-b",
       occurredAt: "2026-10-22T14:02:40.000Z",
     });
     expect(await ballIds()).toEqual(["inn1-12.3"]);
