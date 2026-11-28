@@ -4,14 +4,14 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] docker compose starts Postgres 16 with a healthcheck
-- [ ] Drizzle schema and drizzle-kit migration create match, provider_match, inbound_record, processed_delivery, snapshot, ball and client_view (see spec Schema)
-- [ ] Seed data adds match-1001 and maps provider-a/a-match-1001 and provider-b/b-match-1001 to it
-- [ ] `createAggregator({ databaseUrl, providerBUrl, pollIntervalMs, primaryProvider })` returns `{ http, pollOnce, close }`; primary provider defaults to Provider A
-- [ ] GET /health returns 200
-- [ ] GET /matches lists match-1001 with no score yet
-- [ ] GET /matches/:id returns the match; an unknown id returns 404
-- [ ] Vitest runs against a separate test database that is reset before each test file
-- [ ] Response shapes are zod schemas wired through the Fastify zod type provider
+- [x] docker compose starts Postgres 16 with a healthcheck
+- [x] Drizzle schema and drizzle-kit migration create match, provider_match, inbound_record, processed_delivery, snapshot, ball and client_view (see spec Schema)
+- [x] Seed data adds match-1001 and maps provider-a/a-match-1001 and provider-b/b-match-1001 to it
+- [x] `createAggregator({ databaseUrl, providerBUrl, pollIntervalMs, primaryProvider })` returns `{ http, pollOnce, close }`; primary provider defaults to Provider A
+- [x] GET /health returns 200
+- [x] GET /matches lists match-1001 with no score yet
+- [x] GET /matches/:id returns the match; an unknown id returns 404
+- [x] Vitest runs against a separate test database that is reset before each test file
+- [x] Response shapes are zod schemas wired through the Fastify zod type provider
