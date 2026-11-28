@@ -35,12 +35,35 @@ export type IngestOutcome =
   | { kind: "duplicate" }
   | { kind: "processed"; snapshot: PartOutcome; ball: PartOutcome };
 
+/**
+ * A body that always stores: NUL and lone surrogates become U+FFFD and a JSON null is wrapped,
+ * since inbound_record.body is NOT NULL. For rejected and error bodies only; valid ones are stored unchanged.
+ */
+export function cleanBody(value: unknown): unknown {
+  if (value === null) return { body: null };
+  return clean(value);
+}
+
+function clean(value: unknown): unknown {
+  if (typeof value === "string") return value.toWellFormed().replaceAll("\0", "\uFFFD");
+  if (Array.isArray(value)) return value.map(clean);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [clean(key), clean(item)]));
+  }
+  return value;
+}
+
 /** Stores a body that failed validation, with outcome "rejected". */
 export async function recordRejected(
   db: NodePgDatabase,
   rejected: { provider: Provider; kind: InboundKind; deliveryId?: string; body: unknown },
 ) {
-  await db.insert(inboundRecord).values({ ...rejected, deliveryId: rejected.deliveryId ?? null, outcome: "rejected" });
+  await db.insert(inboundRecord).values({
+    ...rejected,
+    deliveryId: rejected.deliveryId === undefined ? null : (clean(rejected.deliveryId) as string),
+    body: cleanBody(rejected.body),
+    outcome: "rejected",
+  });
 }
 
 /** The one ingestion entry for push and poll: one transaction, under the per-match advisory lock (ADR 0004). */

@@ -1,7 +1,7 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { ballFields, snapshotFields, type Provider } from "../core/provider.ts";
+import { ballFields, snapshotFields, storableBody, type Provider } from "../core/provider.ts";
 import { ingest, recordRejected } from "./ingest.ts";
 import type { Http } from "./create-aggregator.ts";
 
@@ -59,7 +59,7 @@ export function registerWebhookRoutes(http: Http, db: NodePgDatabase, primaryPro
             await recordRejected(db, { provider: "provider-a", kind: "delivery", body: req.body });
             return reply.code(400).send({ error: "body is not JSON" });
           }
-          const parsed = providerADelivery.safeParse(body);
+          const parsed = storableBody.pipe(providerADelivery).safeParse(body);
           if (!parsed.success) {
             const deliveryId = (body as { deliveryId?: unknown } | null)?.deliveryId;
             await recordRejected(db, {

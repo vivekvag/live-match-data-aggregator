@@ -1,5 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createTestAggregator, downDatabaseUrl, latestInboundRecords, replayScenario, resetDb } from "./aggregator.ts";
+import {
+  createTestAggregator,
+  downDatabaseUrl,
+  latestInboundRecords,
+  replayScenario,
+  resetDb,
+  testDatabaseUrl,
+} from "./aggregator.ts";
 
 let aggregator = createTestAggregator();
 afterAll(() => aggregator.close());
@@ -19,6 +26,14 @@ function delivery(deliveryId: string, snap: Snap, extra: Record<string, unknown>
 
 const post = (payload: unknown) =>
   aggregator.http.inject({ method: "POST", url: "/webhooks/provider-a", payload: payload as object });
+
+const postText = (payload: string) =>
+  aggregator.http.inject({
+    method: "POST",
+    url: "/webhooks/provider-a",
+    headers: { "content-type": "application/json" },
+    payload,
+  });
 
 const get = (url: string) => aggregator.http.inject({ method: "GET", url });
 const score = async () => (await get("/matches/match-1001/score")).json();
@@ -154,9 +169,50 @@ describe("push snapshots from Provider A", () => {
   });
 
   it("returns 500, not 503, when storing fails for another reason", async () => {
-    // Runs above the int column range pass validation but fail in Postgres: retrying will not help.
-    const res = await post(delivery("d-huge", { sequence: 400, runs: 3_000_000_000, wickets: 0, overs: "0.0" }));
-    expect(res.statusCode).toBe(500);
+    // A database that does not exist is a setup error: retrying will not help.
+    const missing = createTestAggregator({ databaseUrl: `${new URL("/no_such_db", testDatabaseUrl)}` });
+    try {
+      const res = await missing.http.inject({
+        method: "POST",
+        url: "/webhooks/provider-a",
+        payload: delivery("d-missing", { sequence: 1, runs: 0, wickets: 0, overs: "0.0" }),
+      });
+      expect(res.statusCode).toBe(500);
+    } finally {
+      await missing.close();
+    }
+  });
+
+  it("rejects numbers above the integer column range with 400 and stores them as rejected", async () => {
+    for (const field of ["sequence", "revision", "runs", "wickets"]) {
+      const snap = { sequence: 400, runs: 0, wickets: 0, overs: "0.0", [field]: 3_000_000_000 };
+      const res = await post(delivery(`d-huge-${field}`, snap));
+      expect(res.statusCode, field).toBe(400);
+      expect(await latestInboundRecords(1), field).toMatchObject([{ outcome: "rejected" }]);
+    }
+  });
+
+  it("rejects a JSON null body with 400 and stores it as rejected", async () => {
+    const res = await postText("null");
+    expect(res.statusCode).toBe(400);
+    expect(await latestInboundRecords(1)).toEqual([
+      { provider: "provider-a", kind: "delivery", body: { body: null }, outcome: "rejected" },
+    ]);
+  });
+
+  it("rejects NUL and lone surrogates with 400 and stores a cleaned body as rejected", async () => {
+    const valid = delivery("d-nul", { sequence: 401, runs: 0, wickets: 0, overs: "0.0" });
+    const bodies = [
+      JSON.stringify({ ...valid, extra: "a\u0000b" }),
+      JSON.stringify(valid).replace('"d-nul"', '"d-\\u0000"'),
+      JSON.stringify({ ...valid, extra: "x" }).replace('"x"', '"\\ud800"'),
+      "not json \u0000 at all",
+    ];
+    for (const body of bodies) {
+      const res = await postText(body);
+      expect(res.statusCode, body).toBe(400);
+      expect(await latestInboundRecords(1), body).toMatchObject([{ outcome: "rejected" }]);
+    }
   });
 });
 

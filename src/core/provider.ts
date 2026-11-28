@@ -3,8 +3,22 @@ import { z } from "zod";
 export const providers = ["provider-a", "provider-b"] as const;
 export type Provider = (typeof providers)[number];
 
-const nonNegativeInt = z.number().int().nonnegative();
-const positiveInt = z.number().int().positive();
+// Stored in Postgres integer (int4) columns.
+const maxInt = 2_147_483_647;
+const nonNegativeInt = z.number().int().nonnegative().max(maxInt);
+const positiveInt = z.number().int().positive().max(maxInt);
+
+/** Postgres text and jsonb cannot hold NUL or lone surrogates; true if no string or key in the value has one. */
+export function isStorable(value: unknown): boolean {
+  if (typeof value === "string") return value.isWellFormed() && !value.includes("\0");
+  if (value !== null && typeof value === "object") {
+    return Object.entries(value).every(([key, item]) => isStorable(key) && isStorable(item));
+  }
+  return true;
+}
+
+/** Checks the whole raw body, unknown keys included, since the raw body is stored as is. */
+export const storableBody = z.unknown().refine(isStorable, "text contains NUL or a lone surrogate");
 
 /** Snapshot fields as both providers send them. */
 export const snapshotFields = z.object({
