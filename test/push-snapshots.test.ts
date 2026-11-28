@@ -1,11 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import {
-  createTestAggregator,
-  downDatabaseUrl,
-  latestInboundRecords,
-  replayScenario,
-  resetDb,
-} from "./aggregator.ts";
+import { createTestAggregator, downDatabaseUrl, latestInboundRecords, replayScenario, resetDb } from "./aggregator.ts";
 
 let aggregator = createTestAggregator();
 afterAll(() => aggregator.close());
@@ -85,12 +79,16 @@ describe("push snapshots from Provider A", () => {
 
   it("rejects commentary text over 2000 characters with 400", async () => {
     const ball = { ballId: "long", sequence: 5, revision: 1, innings: 1, over: 1, ball: 2, text: "x".repeat(2001) };
-    const res = await post(delivery("long-1", { sequence: 5, runs: 10, wickets: 2, overs: "1.2" }, { commentary: ball }));
+    const res = await post(
+      delivery("long-1", { sequence: 5, runs: 10, wickets: 2, overs: "1.2" }, { commentary: ball }),
+    );
     expect(res.statusCode).toBe(400);
   });
 
   it("rejects a body over 64 KB with 413", async () => {
-    const res = await post(delivery("huge-1", { sequence: 5, runs: 10, wickets: 2, overs: "1.2" }, { pad: "x".repeat(70_000) }));
+    const res = await post(
+      delivery("huge-1", { sequence: 5, runs: 10, wickets: 2, overs: "1.2" }, { pad: "x".repeat(70_000) }),
+    );
     expect(res.statusCode).toBe(413);
   });
 

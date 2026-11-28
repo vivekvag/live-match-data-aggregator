@@ -13,9 +13,7 @@ describe("walking skeleton", () => {
   it("lists match-1001 with no score yet", async () => {
     const res = await aggregator.http.inject({ method: "GET", url: "/matches" });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual([
-      { id: "match-1001", name: "India vs Australia", status: null, score: null },
-    ]);
+    expect(res.json()).toEqual([{ id: "match-1001", name: "India vs Australia", status: null, score: null }]);
   });
 
   it("opens one match by id, served from Provider A by default", async () => {

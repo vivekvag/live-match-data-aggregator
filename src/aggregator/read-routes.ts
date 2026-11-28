@@ -97,7 +97,14 @@ export function registerReadRoutes(http: Http, db: NodePgDatabase, primaryProvid
 
   http.get("/matches", { schema: { response: { 200: z.array(matchSummary) } } }, async (req, reply) => {
     const rows = await readMatches();
-    if (notModified(req, reply, rows.map((row) => row.client_view?.viewVersion))) return reply;
+    if (
+      notModified(
+        req,
+        reply,
+        rows.map((row) => row.client_view?.viewVersion),
+      )
+    )
+      return reply;
     return rows.map((row) => summarise(row.match, row.client_view));
   });
 

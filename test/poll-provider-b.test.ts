@@ -85,8 +85,16 @@ describe("poll Provider B (B is primary)", () => {
     expect({ score: await score(), commentary: await commentary() }).toEqual(before);
     expect(await latestInboundRecords(2)).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ kind: "poll-score", outcome: "error", body: expect.objectContaining({ status: 503 }) }),
-        expect.objectContaining({ kind: "poll-commentary", outcome: "error", body: expect.objectContaining({ status: 503 }) }),
+        expect.objectContaining({
+          kind: "poll-score",
+          outcome: "error",
+          body: expect.objectContaining({ status: 503 }),
+        }),
+        expect.objectContaining({
+          kind: "poll-commentary",
+          outcome: "error",
+          body: expect.objectContaining({ status: 503 }),
+        }),
       ]),
     );
   });

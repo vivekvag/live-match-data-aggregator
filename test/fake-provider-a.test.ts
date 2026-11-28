@@ -11,17 +11,60 @@ const get = async (url: string) => (await aggregator.http.inject({ method: "GET"
 // The README names b3/b4 without text; the scenario uses "single" and "four".
 const expected = [
   { score: "4/0", balls: [["b1", "four"]] },
-  { score: "4/1", balls: [["b1", "four"], ["b2", "out"]] },
-  { score: "4/1", balls: [["b1", "four"], ["b2", "out"]] },
-  { score: "10/1", balls: [["b1", "four"], ["b2", "out"], ["b4", "four"]] },
-  { score: "10/1", balls: [["b1", "four"], ["b2", "out"], ["b3", "single"], ["b4", "four"]] },
-  { score: "10/1", balls: [["b1", "four"], ["b2", "out, review stays out"], ["b3", "single"], ["b4", "four"]] },
+  {
+    score: "4/1",
+    balls: [
+      ["b1", "four"],
+      ["b2", "out"],
+    ],
+  },
+  {
+    score: "4/1",
+    balls: [
+      ["b1", "four"],
+      ["b2", "out"],
+    ],
+  },
+  {
+    score: "10/1",
+    balls: [
+      ["b1", "four"],
+      ["b2", "out"],
+      ["b4", "four"],
+    ],
+  },
+  {
+    score: "10/1",
+    balls: [
+      ["b1", "four"],
+      ["b2", "out"],
+      ["b3", "single"],
+      ["b4", "four"],
+    ],
+  },
+  {
+    score: "10/1",
+    balls: [
+      ["b1", "four"],
+      ["b2", "out, review stays out"],
+      ["b3", "single"],
+      ["b4", "four"],
+    ],
+  },
 ];
 
 describe("fake Provider A scenarios", () => {
   it("lists every graded scenario", () => {
     expect(scenarioNames().sort()).toEqual(
-      ["correction", "delayed-old-snapshot", "duplicate", "full-demo", "ordered", "out-of-order", "worked-example"].sort(),
+      [
+        "correction",
+        "delayed-old-snapshot",
+        "duplicate",
+        "full-demo",
+        "ordered",
+        "out-of-order",
+        "worked-example",
+      ].sort(),
     );
   });
 
@@ -34,7 +77,10 @@ describe("fake Provider A scenarios", () => {
       const score = await get("/matches/match-1001/score");
       const commentary = await get("/matches/match-1001/commentary");
       expect(`${score.runs}/${score.wickets}`, `step ${i + 1}`).toBe(expected[i].score);
-      expect(commentary.map((b: { ballId: string; text: string }) => [b.ballId, b.text]), `step ${i + 1}`).toEqual(expected[i].balls);
+      expect(
+        commentary.map((b: { ballId: string; text: string }) => [b.ballId, b.text]),
+        `step ${i + 1}`,
+      ).toEqual(expected[i].balls);
     }
   });
 

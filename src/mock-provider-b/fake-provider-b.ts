@@ -3,9 +3,7 @@ import { frames } from "./frames.ts";
 
 const providerMatchId = "b-match-1001";
 
-export async function startFakeProviderB(
-  opts: { port?: number; host?: string; autoAdvanceMs?: number } = {},
-) {
+export async function startFakeProviderB(opts: { port?: number; host?: string; autoAdvanceMs?: number } = {}) {
   let index = 0;
   const app = Fastify();
 

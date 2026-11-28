@@ -6,12 +6,22 @@ const s15 = { ...live, sequence: 15, runs: 98, wickets: 2, overs: "12.4" };
 const s16 = { ...live, sequence: 16, runs: 104, wickets: 2, overs: "12.6" };
 
 const b123 = {
-  ballId: "inn1-12.3", sequence: 75, revision: 1, innings: 1, over: 12, ball: 3,
+  ballId: "inn1-12.3",
+  sequence: 75,
+  revision: 1,
+  innings: 1,
+  over: 12,
+  ball: 3,
   text: "Short of a length, nudged to midwicket for a single.",
   occurredAt: "2026-10-22T14:02:40.000Z",
 };
 const b124 = {
-  ballId: "inn1-12.4", sequence: 76, revision: 1, innings: 1, over: 12, ball: 4,
+  ballId: "inn1-12.4",
+  sequence: 76,
+  revision: 1,
+  innings: 1,
+  over: 12,
+  ball: 4,
   text: "Full and straight, driven to long-on for four.",
   occurredAt: "2026-10-22T14:03:11.000Z",
 };

@@ -40,9 +40,7 @@ export async function recordRejected(
   db: NodePgDatabase,
   rejected: { provider: Provider; kind: InboundKind; deliveryId?: string; body: unknown },
 ) {
-  await db
-    .insert(inboundRecord)
-    .values({ ...rejected, deliveryId: rejected.deliveryId ?? null, outcome: "rejected" });
+  await db.insert(inboundRecord).values({ ...rejected, deliveryId: rejected.deliveryId ?? null, outcome: "rejected" });
 }
 
 /** The one ingestion entry for push and poll: one transaction, under the per-match advisory lock (ADR 0004). */
@@ -51,7 +49,9 @@ export function ingest(db: NodePgDatabase, primaryProvider: Provider, update: Up
     const [mapped] = await tx
       .select({ matchId: providerMatch.matchId })
       .from(providerMatch)
-      .where(and(eq(providerMatch.provider, update.provider), eq(providerMatch.providerMatchId, update.providerMatchId)));
+      .where(
+        and(eq(providerMatch.provider, update.provider), eq(providerMatch.providerMatchId, update.providerMatchId)),
+      );
     const record = (outcome: InboundOutcome | null) =>
       tx
         .insert(inboundRecord)
@@ -89,7 +89,12 @@ export function ingest(db: NodePgDatabase, primaryProvider: Provider, update: Up
     let snapshotOutcome: PartOutcome = "absent";
     if (update.snapshot) {
       const { occurredAt, ...fields } = update.snapshot;
-      const row = { matchId, provider: update.provider, ...fields, occurredAt: occurredAt ? new Date(occurredAt) : null };
+      const row = {
+        matchId,
+        provider: update.provider,
+        ...fields,
+        occurredAt: occurredAt ? new Date(occurredAt) : null,
+      };
       const applied = await tx
         .insert(snapshot)
         .values(row)

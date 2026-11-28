@@ -2,8 +2,7 @@ import pg from "pg";
 import { createAggregator, type AggregatorOptions } from "../src/aggregator/create-aggregator.ts";
 import { loadScenario } from "../src/mock-provider-a/scenarios.ts";
 
-export const testDatabaseUrl =
-  process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/lma_test";
+export const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/lma_test";
 
 /** A database URL nothing listens on. */
 export const downDatabaseUrl = "postgres://postgres:postgres@localhost:1/none";

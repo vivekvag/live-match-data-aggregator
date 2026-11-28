@@ -17,8 +17,14 @@ describe("fake Provider B", () => {
       provider: "provider-b",
       providerMatchId: "b-match-1001",
       snapshot: {
-        sequence: 14, revision: 1, status: "live", innings: 1,
-        runs: 94, wickets: 2, overs: "12.3", asOf: "2026-10-22T14:02:40.000Z",
+        sequence: 14,
+        revision: 1,
+        status: "live",
+        innings: 1,
+        runs: 94,
+        wickets: 2,
+        overs: "12.3",
+        asOf: "2026-10-22T14:02:40.000Z",
       },
     });
   });
@@ -31,7 +37,12 @@ describe("fake Provider B", () => {
       providerMatchId: "b-match-1001",
       items: [
         {
-          ballId: "inn1-12.3", sequence: 75, revision: 1, innings: 1, over: 12, ball: 3,
+          ballId: "inn1-12.3",
+          sequence: 75,
+          revision: 1,
+          innings: 1,
+          over: 12,
+          ball: 3,
           text: "Short of a length, nudged to midwicket for a single.",
           occurredAt: "2026-10-22T14:02:40.000Z",
         },
@@ -52,8 +63,14 @@ describe("fake Provider B", () => {
   it("frame 2 serves a newer score, #15 98/2 (12.4)", async () => {
     await advanceTo(2);
     expect((await (await score()).json()).snapshot).toEqual({
-      sequence: 15, revision: 1, status: "live", innings: 1,
-      runs: 98, wickets: 2, overs: "12.4", asOf: "2026-10-22T14:03:11.000Z",
+      sequence: 15,
+      revision: 1,
+      status: "live",
+      innings: 1,
+      runs: 98,
+      wickets: 2,
+      overs: "12.4",
+      asOf: "2026-10-22T14:03:11.000Z",
     });
   });
 
@@ -62,7 +79,12 @@ describe("fake Provider B", () => {
     const { items } = await (await commentary()).json();
     expect(items.map((i: { ballId: string }) => i.ballId)).toEqual(["inn1-12.3", "inn1-12.4"]);
     expect(items[1]).toEqual({
-      ballId: "inn1-12.4", sequence: 76, revision: 1, innings: 1, over: 12, ball: 4,
+      ballId: "inn1-12.4",
+      sequence: 76,
+      revision: 1,
+      innings: 1,
+      over: 12,
+      ball: 4,
       text: "Full and straight, driven to long-on for four.",
       occurredAt: "2026-10-22T14:03:11.000Z",
     });
@@ -71,8 +93,14 @@ describe("fake Provider B", () => {
   it("frame 4 is stale: older tuple #14 with a fresher asOf", async () => {
     await advanceTo(4);
     expect((await (await score()).json()).snapshot).toEqual({
-      sequence: 14, revision: 1, status: "live", innings: 1,
-      runs: 94, wickets: 2, overs: "12.3", asOf: "2026-10-22T14:03:40.000Z",
+      sequence: 14,
+      revision: 1,
+      status: "live",
+      innings: 1,
+      runs: 94,
+      wickets: 2,
+      overs: "12.3",
+      asOf: "2026-10-22T14:03:40.000Z",
     });
   });
 
@@ -84,7 +112,12 @@ describe("fake Provider B", () => {
 
   it("frame 6 recovers with #16 104/2 (12.6) and stays there", async () => {
     await advanceTo(8);
-    expect((await (await score()).json()).snapshot).toMatchObject({ sequence: 16, runs: 104, wickets: 2, overs: "12.6" });
+    expect((await (await score()).json()).snapshot).toMatchObject({
+      sequence: 16,
+      runs: 104,
+      wickets: 2,
+      overs: "12.6",
+    });
   });
 
   it("advance reports the frame index and reset returns to frame 0", async () => {

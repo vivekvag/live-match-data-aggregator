@@ -18,7 +18,8 @@ const part = z.enum(["applied", "stale", "absent"]);
 const error = z.object({ error: z.string() });
 
 // Postgres unreachable, restarting or full: the provider should retry. Anything else is a bug a retry will not fix.
-const unavailableCodes = /^(ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|EPIPE|08\w{3}|57P0[123]|53300)$/;
+const unavailableCodes =
+  /^(ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|EPIPE|08\w{3}|57P0[123]|53300)$/;
 
 function isDatabaseUnavailable(err: unknown): boolean {
   for (let cause = err; cause instanceof Error; cause = cause.cause) {
