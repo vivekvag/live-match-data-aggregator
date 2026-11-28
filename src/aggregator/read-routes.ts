@@ -34,6 +34,17 @@ const matchScore = z.object({
   occurredAt: z.iso.datetime().nullable(),
 });
 
+const commentaryEntry = z.object({
+  ballId: z.string(),
+  sequence: z.number(),
+  revision: z.number(),
+  innings: z.number(),
+  over: z.number(),
+  ball: z.number(),
+  text: z.string(),
+  occurredAt: z.iso.datetime().nullable(),
+});
+
 const notFound = z.object({ error: z.string() });
 
 type ViewRow = typeof clientView.$inferSelect | null;
@@ -110,6 +121,23 @@ export function registerReadRoutes(http: Http, db: NodePgDatabase, primaryProvid
         servingProvider: (v?.servingProvider as Provider | undefined) ?? primaryProvider,
         occurredAt: v?.snapshotOccurredAt?.toISOString() ?? null,
       };
+    },
+  );
+
+  http.get(
+    "/matches/:id/commentary",
+    {
+      schema: {
+        params: z.object({ id: z.string() }),
+        response: { 200: z.array(commentaryEntry), 404: notFound },
+      },
+    },
+    async (req, reply) => {
+      const [row] = await readMatches().where(eq(match.id, req.params.id));
+      if (!row) return reply.code(404).send({ error: "match not found" });
+      const v = row.client_view;
+      if (notModified(req, reply, [v?.viewVersion])) return reply;
+      return (v?.commentary ?? []) as z.infer<typeof commentaryEntry>[];
     },
   );
 }

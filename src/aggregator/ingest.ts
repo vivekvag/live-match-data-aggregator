@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Provider } from "../core/provider.ts";
-import { clientView, inboundRecord, processedDelivery, providerMatch, snapshot } from "../db/schema.ts";
+import { ball, clientView, inboundRecord, processedDelivery, providerMatch, snapshot } from "../db/schema.ts";
 
 export type PartOutcome = "applied" | "stale" | "absent";
 export type InboundKind = "delivery" | "poll-score" | "poll-commentary";
@@ -17,6 +17,17 @@ export type SnapshotInput = {
   occurredAt: string | null;
 };
 
+export type BallInput = {
+  ballId: string;
+  sequence: number;
+  revision: number;
+  innings: number;
+  over: number;
+  ball: number;
+  text: string;
+  occurredAt: string | null;
+};
+
 export type Update = {
   provider: Provider;
   kind: InboundKind;
@@ -26,6 +37,8 @@ export type Update = {
   /** Raw body, stored unchanged on the inbound record. */
   body: unknown;
   snapshot?: SnapshotInput;
+  /** A sends one ball, B a list. Outcome: applied if any ball applied, stale if all stale, absent if none. */
+  balls?: BallInput[];
 };
 
 export type IngestResult =
@@ -93,11 +106,27 @@ export function ingest(db: NodePgDatabase, primaryProvider: Provider, u: Update)
       snapshotOutcome = applied.length ? "applied" : "stale";
     }
 
-    // ponytail: ball part lands with ticket 03
-    const outcome = { snapshot: snapshotOutcome, ball: "absent" as PartOutcome };
+    let ballOutcome: PartOutcome = "absent";
+    for (const b of u.balls ?? []) {
+      const row = { matchId, provider: u.provider, ...b, occurredAt: b.occurredAt ? new Date(b.occurredAt) : null };
+      const applied = await tx
+        .insert(ball)
+        .values(row)
+        .onConflictDoUpdate({
+          target: [ball.matchId, ball.provider, ball.ballId],
+          set: row,
+          // New ball id, or a strictly higher revision of a known one.
+          setWhere: sql`${ball.revision} < excluded.revision`,
+        })
+        .returning({ ballId: ball.ballId });
+      if (applied.length) ballOutcome = "applied";
+      else if (ballOutcome === "absent") ballOutcome = "stale";
+    }
+
+    const outcome = { snapshot: snapshotOutcome, ball: ballOutcome };
     await setOutcome(outcome);
 
-    if (u.provider === primaryProvider && outcome.snapshot === "applied") {
+    if (u.provider === primaryProvider && (outcome.snapshot === "applied" || outcome.ball === "applied")) {
       await rebuildClientView(tx, matchId, primaryProvider);
     }
     return { kind: "processed", ...outcome };
@@ -112,6 +141,12 @@ async function rebuildClientView(tx: Tx, matchId: string, primaryProvider: Provi
     .select()
     .from(snapshot)
     .where(and(eq(snapshot.matchId, matchId), eq(snapshot.provider, primaryProvider)));
+  // ponytail: rebuilds the full list per ball; append only the newest ball if a match nears ~600 balls
+  const balls = await tx
+    .select()
+    .from(ball)
+    .where(and(eq(ball.matchId, matchId), eq(ball.provider, primaryProvider)))
+    .orderBy(ball.sequence);
   const view = {
     matchId,
     servingProvider: primaryProvider,
@@ -121,6 +156,7 @@ async function rebuildClientView(tx: Tx, matchId: string, primaryProvider: Provi
     wickets: s?.wickets ?? null,
     overs: s?.overs ?? null,
     snapshotOccurredAt: s?.occurredAt ?? null,
+    commentary: balls.map(({ matchId: _m, provider: _p, ...b }) => ({ ...b, occurredAt: b.occurredAt?.toISOString() ?? null })),
     updatedAt: new Date(),
   };
   await tx

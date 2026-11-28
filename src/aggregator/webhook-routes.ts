@@ -23,7 +23,6 @@ export const providerADelivery = z.object({
       overs: z.string(),
     })
     .optional(),
-  // ponytail: accepted but not yet applied; ticket 03 applies the ball part
   commentary: z
     .object({
       ballId: z.string().min(1),
@@ -74,6 +73,7 @@ export function registerWebhookRoutes(http: Http, db: NodePgDatabase, primaryPro
           deliveryId: d.deliveryId,
           body: req.body,
           snapshot: d.snapshot && { ...d.snapshot, occurredAt: d.occurredAt },
+          balls: d.commentary && [{ ...d.commentary, occurredAt: d.occurredAt }],
         });
         if (result.kind === "unknown-match") return reply.code(404).send({ error: "unknown provider match id" });
         if (result.kind === "duplicate") return { duplicate: true as const };
