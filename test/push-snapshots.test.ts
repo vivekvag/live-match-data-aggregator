@@ -100,11 +100,24 @@ describe("push snapshots from Provider A", () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it("rejects a body over 64 KB with 413", async () => {
+  it("rejects a body over 64 KB with 413 and stores a marker as rejected", async () => {
     const res = await post(
       delivery("huge-1", { sequence: 5, runs: 10, wickets: 2, overs: "1.2" }, { pad: "x".repeat(70_000) }),
     );
     expect(res.statusCode).toBe(413);
+    const [record] = await latestInboundRecords(1);
+    expect(record).toMatchObject({ outcome: "rejected", body: { error: "body too large" } });
+    expect(JSON.stringify(record.body).length).toBeLessThan(1000);
+  });
+
+  it("stores a body with any or no content type as rejected when it is not a delivery", async () => {
+    for (const headers of [{ "content-type": "text/plain" }, { "content-type": "application/xml" }, {}]) {
+      const res = await aggregator.http.inject({ method: "POST", url: "/webhooks/provider-a", headers, payload: "hi" });
+      expect(res.statusCode, JSON.stringify(headers)).toBe(400);
+      expect(await latestInboundRecords(1)).toEqual([
+        { provider: "provider-a", kind: "delivery", body: "hi", outcome: "rejected" },
+      ]);
+    }
   });
 
   it("returns 404 for an unknown provider match id", async () => {

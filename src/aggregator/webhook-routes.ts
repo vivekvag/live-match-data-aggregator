@@ -1,4 +1,5 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { FastifyError } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { ballFields, snapshotFields, storableBody, type Provider } from "../core/provider.ts";
@@ -31,10 +32,22 @@ function isDatabaseUnavailable(err: unknown): boolean {
 }
 
 export function registerWebhookRoutes(http: Http, db: NodePgDatabase, primaryProvider: Provider) {
-  // The body arrives as text so a non-JSON body can be stored as rejected instead of being dropped by Fastify.
+  // Every body arrives as text, whatever its content type, so anything that is not a valid delivery is stored
+  // as rejected. A body over the 64 KB limit never reaches the handler: the error handler stores a marker for it.
   http.register(async (scope) => {
-    scope.removeContentTypeParser("application/json");
-    scope.addContentTypeParser("application/json", { parseAs: "string" }, (_req, text, done) => done(null, text));
+    scope.removeAllContentTypeParsers();
+    scope.addContentTypeParser("*", { parseAs: "string" }, (_req, text, done) => done(null, text));
+    scope.setErrorHandler<FastifyError>(async (err, req) => {
+      if (err.code === "FST_ERR_CTP_BODY_TOO_LARGE") {
+        const contentLength = req.headers["content-length"] ?? null;
+        await recordRejected(db, {
+          provider: "provider-a",
+          kind: "delivery",
+          body: { error: "body too large", contentLength },
+        }).catch((storeErr) => req.log.error(storeErr));
+      }
+      throw err; // the default handler answers, 413 for a body too large
+    });
 
     scope.withTypeProvider<ZodTypeProvider>().post(
       "/webhooks/provider-a",
