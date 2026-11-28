@@ -4,18 +4,18 @@
 
 **Blocked by:** 01 (Walking skeleton)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] POST /webhooks/provider-a validates the body with zod; a malformed body returns 400 and is stored as an inbound record with outcome rejected
-- [ ] An unknown provider match id returns 404
-- [ ] Each delivery is stored as an inbound record, then applied in one transaction under the per-match advisory lock (ADR 0004)
-- [ ] A repeated provider + delivery id returns 200 with outcome duplicate and changes nothing
-- [ ] A snapshot is applied only when strictly newer by (sequence, revision) for the same provider; otherwise outcome stale and 200
-- [ ] A same-sequence, higher-revision snapshot is applied (score correction)
-- [ ] The reply body reports the per-part outcome (snapshot applied, stale or absent)
-- [ ] Database unavailable returns 503
-- [ ] The client view row is rebuilt from the primary provider's snapshot and its view version bumped
-- [ ] GET /matches/:id/score and GET /matches/:id return status, innings, runs, wickets, overs (unchanged string), serving provider and occurred-at; GET /matches shows the summary score
-- [ ] Read endpoints send an ETag from the view version and return 304 for a matching If-None-Match
-- [ ] Tests: ordered ingestion; duplicate delivery; older snapshot after newer; snapshot correction; malformed body; unknown match; ETag/304
-- [ ] Test: restart against the same database (close, create a new aggregator, same score returned)
+- [x] POST /webhooks/provider-a validates the body with zod; a malformed body returns 400 and is stored as an inbound record with outcome rejected
+- [x] An unknown provider match id returns 404
+- [x] Each delivery is stored as an inbound record, then applied in one transaction under the per-match advisory lock (ADR 0004)
+- [x] A repeated provider + delivery id returns 200 with outcome duplicate and changes nothing
+- [x] A snapshot is applied only when strictly newer by (sequence, revision) for the same provider; otherwise outcome stale and 200
+- [x] A same-sequence, higher-revision snapshot is applied (score correction)
+- [x] The reply body reports the per-part outcome (snapshot applied, stale or absent)
+- [x] Database unavailable returns 503
+- [x] The client view row is rebuilt from the primary provider's snapshot and its view version bumped
+- [x] GET /matches/:id/score and GET /matches/:id return status, innings, runs, wickets, overs (unchanged string), serving provider and occurred-at; GET /matches shows the summary score
+- [x] Read endpoints send an ETag from the view version and return 304 for a matching If-None-Match
+- [x] Tests: ordered ingestion; duplicate delivery; older snapshot after newer; snapshot correction; malformed body; unknown match; ETag/304
+- [x] Test: restart against the same database (close, create a new aggregator, same score returned)
