@@ -69,7 +69,13 @@ One delivery or poll response exactly as received, kept for audit and replay.
 _Avoid_: raw event, log line, payload
 
 **Outcome**:
-What happened to an inbound record. A whole delivery can be duplicate or rejected; otherwise its snapshot part and its ball part each get their own outcome: applied, stale, or absent.
+What happened to an inbound record. A whole record can be:
+- unknown-match: its provider match id maps to no match, so nothing was applied
+- duplicate: a repeated delivery id
+- rejected: a delivery that is not JSON, or any body that fails the expected shape
+- error: a poll that got no usable response (an HTTP error, a timeout, or a body that is not JSON)
+
+Otherwise its snapshot part and its ball part each get their own outcome: applied, stale, or absent.
 _Avoid_: status, result
 
 ## States

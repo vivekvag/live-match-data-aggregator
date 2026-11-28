@@ -67,6 +67,9 @@ npm test
 ### Aggregator (`localhost:3000`)
 
 ```sh
+# Health check
+curl -s localhost:3000/health
+
 # List matches with status and summary score
 curl -s localhost:3000/matches
 
@@ -76,7 +79,7 @@ curl -s localhost:3000/matches/match-1001
 # Current status, innings, runs, wickets, overs
 curl -s localhost:3000/matches/match-1001/score
 
-# Commentary, one entry per ball, in sequence order
+# Commentary: the balls in sequence order, each at its newest revision
 curl -s localhost:3000/matches/match-1001/commentary
 
 # Unknown match: 404
@@ -95,7 +98,7 @@ curl -s -X POST localhost:3000/webhooks/provider-a \
   }'
 ```
 
-Webhook replies `200` with `{"snapshot": ..., "ball": ...}` outcomes (`applied`, `stale` or `absent`) or `{"duplicate": true}` for a repeated `deliveryId`. Send the same command twice to see the duplicate. `400` means a bad body, `404` an unknown provider match id, `503` a storage failure. A `200` means the delivery is committed. On `503` or no reply, retry with the same `deliveryId`; a retry is safe.
+Webhook replies `200` with `{"snapshot": ..., "ball": ...}` outcomes (`applied`, `stale` or `absent`) or `{"duplicate": true}` for a repeated `deliveryId`. Send the same command twice to see the duplicate. `400` means a bad or non-JSON body (stored as `rejected`), `404` an unknown provider match id, `413` a body over 64 KB, `503` the database is unavailable, `500` any other error. A `200` means the delivery is committed. On `503` or no reply, retry with the same `deliveryId`; a retry is safe.
 
 ### Fake Provider B (`localhost:4002`)
 
@@ -106,4 +109,4 @@ curl -s -X POST localhost:4002/control/advance   # next frame
 curl -s -X POST localhost:4002/control/reset     # back to frame 0
 ```
 
-Frames, in order: start, unchanged, newer score, new commentary, stale score, `503`, recovered. B is stored but not served to clients, since A is primary.
+Frames, in order: start, unchanged, newer score, new commentary, stale score, `503`, recovered. B is stored but not served to clients while A is primary (`PRIMARY_PROVIDER`).
