@@ -48,17 +48,17 @@ Idempotency has two layers. A repeated delivery id stops at step 4. A repeated p
 | Balls per update | 0 or 1 | the full list every poll |
 | Errors | HTTP reply to A | backoff 2, 4, 8, 16, 30 s, reset on success |
 
-Poll ticks are a `setTimeout` chain, so they never overlap. Score and commentary are ingested separately: a failed score keeps good commentary. A non-2xx, a timeout (1.5 s), a network error or a non-JSON body is stored with outcome `error`; a body that fails the schema is stored as `rejected`. Either one, or a database error, fails the tick.
+Poll ticks are a `setTimeout` chain, so they never overlap. Score and commentary are ingested separately: a failed score keeps good commentary. A non-2xx, a timeout (1.5 s), a network error, a body over 1 MB or a non-JSON body is stored with outcome `error`; a body that fails the schema or names another match is stored as `rejected`. Either one, or a database error, fails the tick; the other part and the other matches still run.
 
 ## Precedence and conflicts
 
-The primary provider is fixed by configuration (`PRIMARY_PROVIDER`, default Provider A, [ADR 0001](docs/adr/0001-fixed-primary-provider-no-failover.md)). The client view is built only from its snapshot and balls, ordered by its sequence. The other provider is stored under the same rules but not served, so failover needs no backfill. Sequences and balls are never compared or merged across providers, so there is no cross-provider conflict.
+The primary provider is fixed by configuration (`PRIMARY_PROVIDER`, default Provider A, [ADR 0001](docs/adr/0001-fixed-primary-provider-no-failover.md)). Changing it takes a restart, which rebuilds views built from the old provider. The client view is built only from its snapshot and balls, ordered by its sequence. The other provider is stored under the same rules but not served, so failover needs no backfill. Sequences and balls are never compared or merged across providers, so there is no cross-provider conflict.
 
 A late ball slots in at its sequence; a newer score is served at once.
 
 ## Failure recovery
 
-**A 200 means "durably stored".** Sent after commit, for applied, stale and duplicate alike. 400 is a malformed or non-JSON body (stored as `rejected`). 404 is an unknown provider match id. 503 means the database is unreachable; A retries with the same delivery id. 500 is any other error, which a retry will not fix.
+**A 200 means "durably stored".** Sent after commit, for applied, stale and duplicate alike. 400 is a malformed or non-JSON body of any content type (stored as `rejected`). 413 is a body over 64 KB (a marker stored as `rejected`). 404 is an unknown provider match id. 503 means the database is unreachable; A retries with the same delivery id. 500 is any other error, which a retry will not fix.
 
 **Crash around the reply.** Before commit: nothing stored, A retries and it applies. After commit: the retry gets 200 `{ duplicate: true }`. A lost 200 never doubles a ball or rewinds the score.
 

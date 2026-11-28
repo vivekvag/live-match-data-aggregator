@@ -38,12 +38,12 @@ npm run db:migrate
 npm run dev                              # aggregator on :3000, polls B every 2 s
 npm run mock:b                           # fake Provider B on :4002, frames move on POST /control/advance
 AUTO_ADVANCE_MS=3000 npm run mock:b      # fake Provider B, frames move every 3 s
-npm run mock:a -- full-demo              # fake Provider A posts one scenario to WEBHOOK_URL, then exits
+npm run mock:a -- full-demo              # fake Provider A posts one scenario to the aggregator on PORT, then exits
 ```
 
 Fake A scenarios: `ordered`, `duplicate`, `out-of-order`, `delayed-old-snapshot`, `correction`, `worked-example`, `full-demo`. Files live in `src/mock-provider-a/scenarios/`.
 
-Settings (see `config.example`): `DATABASE_URL`, `TEST_DATABASE_URL`, `POSTGRES_PORT`, `PORT`, `PROVIDER_B_URL`, `POLL_INTERVAL_MS`, `PRIMARY_PROVIDER`, `PROVIDER_B_PORT`, `AUTO_ADVANCE_MS`, `WEBHOOK_URL`.
+Settings (see `config.example`): `DATABASE_URL`, `TEST_DATABASE_URL`, `POSTGRES_PORT`, `PORT`, `PROVIDER_B_URL`, `POLL_INTERVAL_MS`, `PRIMARY_PROVIDER`, `PROVIDER_B_PORT`, `AUTO_ADVANCE_MS`. An empty setting takes its default. Fake A posts to `http://localhost:$PORT/webhooks/provider-a` unless `WEBHOOK_URL` is set.
 
 ## Tests
 
@@ -98,7 +98,7 @@ curl -s -X POST localhost:3000/webhooks/provider-a \
   }'
 ```
 
-Webhook replies `200` with `{"snapshot": ..., "ball": ...}` outcomes (`applied`, `stale` or `absent`) or `{"duplicate": true}` for a repeated `deliveryId`. Send the same command twice to see the duplicate. `400` means a bad or non-JSON body (stored as `rejected`), `404` an unknown provider match id, `413` a body over 64 KB, `503` the database is unavailable, `500` any other error. A `200` means the delivery is committed. On `503` or no reply, retry with the same `deliveryId`; a retry is safe.
+Webhook replies `200` with `{"snapshot": ..., "ball": ...}` outcomes (`applied`, `stale` or `absent`) or `{"duplicate": true}` for a repeated `deliveryId`. Send the same command twice to see the duplicate. `400` means a bad or non-JSON body of any content type (stored as `rejected`), `404` an unknown provider match id, `413` a body over 64 KB (a marker stored as `rejected`), `503` the database is unavailable, `500` any other error. A `200` means the delivery is committed. On `503` or no reply, retry with the same `deliveryId`; a retry is safe.
 
 ### Fake Provider B (`localhost:4002`)
 

@@ -9,4 +9,3 @@ PORT=3000
 PROVIDER_B_PORT=4002
 # 0 = fake B moves to its next frame only on POST /control/advance. run_local.sh uses 3000 unless you export another value.
 AUTO_ADVANCE_MS=0
-WEBHOOK_URL=http://localhost:3000/webhooks/provider-a
