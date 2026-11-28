@@ -1,0 +1,164 @@
+[
+  {
+    "delayMs": 1000,
+    "body": {
+      "provider": "provider-a",
+      "deliveryId": "demo-41",
+      "occurredAt": "2026-10-22T14:02:40.000Z",
+      "providerMatchId": "a-match-1001",
+      "snapshot": {
+        "sequence": 41,
+        "revision": 1,
+        "status": "live",
+        "innings": 1,
+        "runs": 94,
+        "wickets": 2,
+        "overs": "12.3"
+      },
+      "commentary": {
+        "ballId": "inn1-12.3",
+        "sequence": 41,
+        "revision": 1,
+        "innings": 1,
+        "over": 12,
+        "ball": 3,
+        "text": "Short of a length, nudged to midwicket for a single."
+      }
+    }
+  },
+  {
+    "delayMs": 1000,
+    "body": {
+      "provider": "provider-a",
+      "deliveryId": "demo-42",
+      "occurredAt": "2026-10-22T14:03:11.000Z",
+      "providerMatchId": "a-match-1001",
+      "snapshot": {
+        "sequence": 42,
+        "revision": 1,
+        "status": "live",
+        "innings": 1,
+        "runs": 98,
+        "wickets": 2,
+        "overs": "12.4"
+      },
+      "commentary": {
+        "ballId": "inn1-12.4",
+        "sequence": 42,
+        "revision": 1,
+        "innings": 1,
+        "over": 12,
+        "ball": 4,
+        "text": "Dropped! Full and straight, the edge goes through slip's hands."
+      }
+    }
+  },
+  {
+    "delayMs": 1000,
+    "body": {
+      "provider": "provider-a",
+      "deliveryId": "demo-42",
+      "occurredAt": "2026-10-22T14:03:11.000Z",
+      "providerMatchId": "a-match-1001",
+      "snapshot": {
+        "sequence": 42,
+        "revision": 1,
+        "status": "live",
+        "innings": 1,
+        "runs": 98,
+        "wickets": 2,
+        "overs": "12.4"
+      },
+      "commentary": {
+        "ballId": "inn1-12.4",
+        "sequence": 42,
+        "revision": 1,
+        "innings": 1,
+        "over": 12,
+        "ball": 4,
+        "text": "Dropped! Full and straight, the edge goes through slip's hands."
+      }
+    }
+  },
+  {
+    "delayMs": 1000,
+    "body": {
+      "provider": "provider-a",
+      "deliveryId": "demo-44",
+      "occurredAt": "2026-10-22T14:04:05.000Z",
+      "providerMatchId": "a-match-1001",
+      "snapshot": {
+        "sequence": 44,
+        "revision": 1,
+        "status": "live",
+        "innings": 1,
+        "runs": 104,
+        "wickets": 2,
+        "overs": "12.6"
+      },
+      "commentary": {
+        "ballId": "inn1-12.6",
+        "sequence": 44,
+        "revision": 1,
+        "innings": 1,
+        "over": 12,
+        "ball": 6,
+        "text": "Short, pulled over square leg for six."
+      }
+    }
+  },
+  {
+    "delayMs": 1000,
+    "body": {
+      "provider": "provider-a",
+      "deliveryId": "demo-43",
+      "occurredAt": "2026-10-22T14:03:35.000Z",
+      "providerMatchId": "a-match-1001",
+      "snapshot": {
+        "sequence": 43,
+        "revision": 1,
+        "status": "live",
+        "innings": 1,
+        "runs": 99,
+        "wickets": 2,
+        "overs": "12.5"
+      },
+      "commentary": {
+        "ballId": "inn1-12.5",
+        "sequence": 43,
+        "revision": 1,
+        "innings": 1,
+        "over": 12,
+        "ball": 5,
+        "text": "Pushed to cover, one run."
+      }
+    }
+  },
+  {
+    "delayMs": 1000,
+    "body": {
+      "provider": "provider-a",
+      "deliveryId": "demo-44r2",
+      "occurredAt": "2026-10-22T14:04:30.000Z",
+      "providerMatchId": "a-match-1001",
+      "snapshot": {
+        "sequence": 44,
+        "revision": 2,
+        "status": "live",
+        "innings": 1,
+        "runs": 104,
+        "wickets": 3,
+        "overs": "12.6"
+      },
+      "commentary": {
+        "ballId": "inn1-12.4",
+        "sequence": 42,
+        "revision": 2,
+        "innings": 1,
+        "over": 12,
+        "ball": 4,
+        "text": "Caught! Full and straight, edged and taken at slip."
+      }
+    }
+  }
+]

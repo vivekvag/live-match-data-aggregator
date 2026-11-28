@@ -1,0 +1,54 @@
+[
+  {
+    "body": {
+      "provider": "provider-a",
+      "deliveryId": "old-1",
+      "occurredAt": "2026-10-22T14:02:40.000Z",
+      "providerMatchId": "a-match-1001",
+      "snapshot": {
+        "sequence": 41,
+        "revision": 1,
+        "status": "live",
+        "innings": 1,
+        "runs": 94,
+        "wickets": 2,
+        "overs": "12.3"
+      }
+    }
+  },
+  {
+    "body": {
+      "provider": "provider-a",
+      "deliveryId": "old-3",
+      "occurredAt": "2026-10-22T14:03:35.000Z",
+      "providerMatchId": "a-match-1001",
+      "snapshot": {
+        "sequence": 43,
+        "revision": 1,
+        "status": "live",
+        "innings": 1,
+        "runs": 99,
+        "wickets": 2,
+        "overs": "12.5"
+      }
+    }
+  },
+  {
+    "delayMs": 2000,
+    "body": {
+      "provider": "provider-a",
+      "deliveryId": "old-2",
+      "occurredAt": "2026-10-22T14:03:11.000Z",
+      "providerMatchId": "a-match-1001",
+      "snapshot": {
+        "sequence": 42,
+        "revision": 1,
+        "status": "live",
+        "innings": 1,
+        "runs": 98,
+        "wickets": 2,
+        "overs": "12.4"
+      }
+    }
+  }
+]

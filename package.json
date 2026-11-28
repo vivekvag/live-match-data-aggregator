@@ -11,7 +11,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env src/db/migrate.ts",
     "dev": "node --watch --env-file-if-exists=.env src/aggregator/main.ts",
-    "mock:b": "node --env-file-if-exists=.env src/mock-provider-b/main.ts"
+    "mock:b": "node --env-file-if-exists=.env src/mock-provider-b/main.ts",
+    "mock:a": "node --env-file-if-exists=.env src/mock-provider-a/main.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

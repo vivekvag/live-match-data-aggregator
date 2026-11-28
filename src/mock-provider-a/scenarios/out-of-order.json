@@ -1,0 +1,53 @@
+[
+  {
+    "body": {
+      "provider": "provider-a",
+      "deliveryId": "ooo-1",
+      "occurredAt": "2026-10-22T14:02:40.000Z",
+      "providerMatchId": "a-match-1001",
+      "commentary": {
+        "ballId": "inn1-12.3",
+        "sequence": 41,
+        "revision": 1,
+        "innings": 1,
+        "over": 12,
+        "ball": 3,
+        "text": "Short of a length, nudged to midwicket for a single."
+      }
+    }
+  },
+  {
+    "body": {
+      "provider": "provider-a",
+      "deliveryId": "ooo-3",
+      "occurredAt": "2026-10-22T14:03:35.000Z",
+      "providerMatchId": "a-match-1001",
+      "commentary": {
+        "ballId": "inn1-12.5",
+        "sequence": 43,
+        "revision": 1,
+        "innings": 1,
+        "over": 12,
+        "ball": 5,
+        "text": "Pushed to cover, one run."
+      }
+    }
+  },
+  {
+    "body": {
+      "provider": "provider-a",
+      "deliveryId": "ooo-2",
+      "occurredAt": "2026-10-22T14:03:11.000Z",
+      "providerMatchId": "a-match-1001",
+      "commentary": {
+        "ballId": "inn1-12.4",
+        "sequence": 42,
+        "revision": 1,
+        "innings": 1,
+        "over": 12,
+        "ball": 4,
+        "text": "Dropped! Full and straight, the edge goes through slip's hands."
+      }
+    }
+  }
+]
