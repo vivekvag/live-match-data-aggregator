@@ -3,6 +3,8 @@ TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/lma_test
 POSTGRES_PORT=5432
 PROVIDER_B_URL=http://localhost:4002
 POLL_INTERVAL_MS=2000
+# The provider the client view is built from (ADR 0001): provider-a or provider-b.
+PRIMARY_PROVIDER=provider-a
 PORT=3000
 PROVIDER_B_PORT=4002
 # 0 = fake B moves to its next frame only on POST /control/advance. run_local.sh uses 3000 unless you export another value.

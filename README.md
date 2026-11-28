@@ -43,7 +43,7 @@ npm run mock:a -- full-demo              # fake Provider A posts one scenario to
 
 Fake A scenarios: `ordered`, `duplicate`, `out-of-order`, `delayed-old-snapshot`, `correction`, `worked-example`, `full-demo`. Files live in `src/mock-provider-a/scenarios/`.
 
-Settings (see `config.example`): `DATABASE_URL`, `TEST_DATABASE_URL`, `POSTGRES_PORT`, `PORT`, `PROVIDER_B_URL`, `POLL_INTERVAL_MS`, `PROVIDER_B_PORT`, `AUTO_ADVANCE_MS`, `WEBHOOK_URL`.
+Settings (see `config.example`): `DATABASE_URL`, `TEST_DATABASE_URL`, `POSTGRES_PORT`, `PORT`, `PROVIDER_B_URL`, `POLL_INTERVAL_MS`, `PRIMARY_PROVIDER`, `PROVIDER_B_PORT`, `AUTO_ADVANCE_MS`, `WEBHOOK_URL`.
 
 ## Tests
 

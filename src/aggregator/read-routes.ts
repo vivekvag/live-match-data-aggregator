@@ -63,7 +63,9 @@ function summarise(m: typeof match.$inferSelect, v: ViewRow) {
 function notModified(req: FastifyRequest, reply: FastifyReply, versions: (number | undefined)[]) {
   const etag = `"v${versions.map((v) => v ?? 0).join("-")}"`;
   reply.header("etag", etag);
-  if (req.headers["if-none-match"] !== etag) return false;
+  // If-None-Match may list several tags, mark them weak (W/), or be "*" for any version.
+  const tags = (req.headers["if-none-match"] ?? "").split(",").map((tag) => tag.trim().replace(/^W\//, ""));
+  if (!tags.includes(etag) && !tags.includes("*")) return false;
   reply.code(304).send();
   return true;
 }

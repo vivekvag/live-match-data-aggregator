@@ -1,4 +1,5 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { Provider } from "../core/provider.ts";
 import { ingest, recordRejected } from "./ingest.ts";
@@ -31,7 +32,7 @@ export const providerADelivery = z.object({
       innings: counter,
       over: count,
       ball: count,
-      text: z.string(),
+      text: z.string().max(2000),
     })
     .optional(),
 });
@@ -39,50 +40,78 @@ export const providerADelivery = z.object({
 const part = z.enum(["applied", "stale", "absent"]);
 const error = z.object({ error: z.string() });
 
+// Postgres unreachable, restarting or full: the provider should retry. Anything else is a bug a retry will not fix.
+const unavailableCodes = /^(ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|EPIPE|08\w{3}|57P0[123]|53300)$/;
+
+function isDatabaseUnavailable(err: unknown): boolean {
+  for (let cause = err; cause instanceof Error; cause = cause.cause) {
+    const code = (cause as { code?: unknown }).code;
+    if (typeof code === "string" && unavailableCodes.test(code)) return true;
+    if (/^Connection terminated/.test(cause.message)) return true;
+  }
+  return false;
+}
+
 export function registerWebhookRoutes(http: Http, db: NodePgDatabase, primaryProvider: Provider) {
-  http.post(
-    "/webhooks/provider-a",
-    {
-      schema: {
-        response: {
-          200: z.union([z.object({ duplicate: z.literal(true) }), z.object({ snapshot: part, ball: part })]),
-          400: error,
-          404: error,
-          503: error,
+  // The body arrives as text so a non-JSON body can be stored as rejected instead of being dropped by Fastify.
+  http.register(async (scope) => {
+    scope.removeContentTypeParser("application/json");
+    scope.addContentTypeParser("application/json", { parseAs: "string" }, (_req, text, done) => done(null, text));
+
+    scope.withTypeProvider<ZodTypeProvider>().post(
+      "/webhooks/provider-a",
+      {
+        schema: {
+          body: z.string(),
+          response: {
+            200: z.union([z.object({ duplicate: z.literal(true) }), z.object({ snapshot: part, ball: part })]),
+            400: error,
+            404: error,
+            500: error,
+            503: error,
+          },
         },
       },
-    },
-    async (req, reply) => {
-      try {
-        const parsed = providerADelivery.safeParse(req.body);
-        if (!parsed.success) {
-          const deliveryId = (req.body as { deliveryId?: unknown } | null)?.deliveryId;
-          await recordRejected(db, {
+      async (req, reply) => {
+        try {
+          let body: unknown;
+          try {
+            body = JSON.parse(req.body);
+          } catch {
+            await recordRejected(db, { provider: "provider-a", kind: "delivery", body: req.body });
+            return reply.code(400).send({ error: "body is not JSON" });
+          }
+          const parsed = providerADelivery.safeParse(body);
+          if (!parsed.success) {
+            const deliveryId = (body as { deliveryId?: unknown } | null)?.deliveryId;
+            await recordRejected(db, {
+              provider: "provider-a",
+              kind: "delivery",
+              deliveryId: typeof deliveryId === "string" ? deliveryId : undefined,
+              body,
+            });
+            return reply.code(400).send({ error: z.prettifyError(parsed.error) });
+          }
+          const delivery = parsed.data;
+          const outcome = await ingest(db, primaryProvider, {
             provider: "provider-a",
             kind: "delivery",
-            deliveryId: typeof deliveryId === "string" ? deliveryId : undefined,
-            body: req.body ?? null,
+            providerMatchId: delivery.providerMatchId,
+            deliveryId: delivery.deliveryId,
+            body,
+            snapshot: delivery.snapshot && { ...delivery.snapshot, occurredAt: delivery.occurredAt },
+            balls: delivery.commentary && [{ ...delivery.commentary, occurredAt: delivery.occurredAt }],
           });
-          return reply.code(400).send({ error: z.prettifyError(parsed.error) });
+          if (outcome.kind === "unknown-match") return reply.code(404).send({ error: "unknown provider match id" });
+          if (outcome.kind === "duplicate") return { duplicate: true as const };
+          return { snapshot: outcome.snapshot, ball: outcome.ball };
+        } catch (err) {
+          req.log.error(err);
+          // 503 tells the provider to retry; the delivery id keeps retries safe.
+          if (isDatabaseUnavailable(err)) return reply.code(503).send({ error: "storage unavailable, retry later" });
+          return reply.code(500).send({ error: "internal error" });
         }
-        const d = parsed.data;
-        const result = await ingest(db, primaryProvider, {
-          provider: "provider-a",
-          kind: "delivery",
-          providerMatchId: d.providerMatchId,
-          deliveryId: d.deliveryId,
-          body: req.body,
-          snapshot: d.snapshot && { ...d.snapshot, occurredAt: d.occurredAt },
-          balls: d.commentary && [{ ...d.commentary, occurredAt: d.occurredAt }],
-        });
-        if (result.kind === "unknown-match") return reply.code(404).send({ error: "unknown provider match id" });
-        if (result.kind === "duplicate") return { duplicate: true as const };
-        return { snapshot: result.snapshot, ball: result.ball };
-      } catch (err) {
-        // ponytail: any storage failure is a 503 so the provider retries; the delivery id keeps retries safe
-        req.log.error(err);
-        return reply.code(503).send({ error: "storage unavailable, retry later" });
-      }
-    },
-  );
+      },
+    );
+  });
 }

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import type { Provider } from "../core/provider.ts";
-import { providerMatch } from "../db/schema.ts";
+import { inboundRecord, providerMatch } from "../db/schema.ts";
 import { ingest, recordRejected, type InboundKind } from "./ingest.ts";
 
 const count = z.number().int().nonnegative();
@@ -34,7 +34,7 @@ const commentaryResponse = z.object({
       innings: counter,
       over: count,
       ball: count,
-      text: z.string(),
+      text: z.string().max(2000),
       occurredAt: z.iso.datetime(),
     }),
   ),
@@ -42,29 +42,45 @@ const commentaryResponse = z.object({
 
 const requestTimeoutMs = 1500;
 
-/** Polls every Provider B match; any failed fetch or bad body backs off 2, 4, 8 s, capped at 30 s. */
-export function createProviderBPoller(
-  db: NodePgDatabase,
-  primaryProvider: Provider,
-  baseUrl: string,
-  intervalMs: number,
-) {
+/** Wait before the next tick: the interval after a success, else 2, 4, 8 s ... capped at 30 s. */
+export function nextPollDelayMs(consecutiveFailures: number, intervalMs: number) {
+  return consecutiveFailures === 0 ? intervalMs : Math.min(2000 * 2 ** (consecutiveFailures - 1), 30_000);
+}
+
+/** Polls every Provider B match; any failed fetch, bad body or storage error counts the tick as failed. */
+export function createProviderBPoller(db: NodePgDatabase, primaryProvider: Provider, baseUrl: string) {
   let failures = 0;
 
-  // Fetches one endpoint and parses it, keeping the raw body. Returns null (and stores a rejected body) on any failure.
-  async function fetchPart<T>(url: string, kind: InboundKind, schema: z.ZodType<T>): Promise<{ data: T; body: unknown } | null> {
+  // Fetches one endpoint and parses it, keeping the raw body. On failure stores what came back and returns null.
+  async function fetchPart<T>(
+    url: string,
+    kind: InboundKind,
+    schema: z.ZodType<T>,
+  ): Promise<{ data: T; body: unknown } | null> {
+    let body: unknown;
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(requestTimeoutMs) });
-      if (!res.ok) return null;
-      const body: unknown = await res.json();
-      const parsed = schema.safeParse(body);
-      if (!parsed.success) await recordRejected(db, { provider: "provider-b", kind, body });
-      return parsed.success ? { data: parsed.data, body } : null;
-    } catch {
-      return null; // network error, timeout, or non-JSON body
+      const text = await res.text();
+      if (!res.ok) return await recordError(kind, { status: res.status, text });
+      try {
+        body = JSON.parse(text);
+      } catch {
+        return await recordError(kind, { status: res.status, error: "non-json", text });
+      }
+    } catch (err) {
+      const timedOut = err instanceof Error && err.name === "TimeoutError";
+      return await recordError(kind, { error: timedOut ? "timeout" : "network" });
     }
+    const parsed = schema.safeParse(body);
+    if (parsed.success) return { data: parsed.data, body };
+    await recordRejected(db, { provider: "provider-b", kind, body });
+    return null;
   }
 
+  async function recordError(kind: InboundKind, body: object) {
+    await db.insert(inboundRecord).values({ provider: "provider-b", kind, body, outcome: "error" });
+    return null;
+  }
   async function pollMatch(providerMatchId: string) {
     const base = `${baseUrl.replace(/\/$/, "")}/provider/matches/${encodeURIComponent(providerMatchId)}`;
     const [score, commentary] = await Promise.all([
@@ -94,16 +110,20 @@ export function createProviderBPoller(
     return Boolean(score && commentary);
   }
 
-  return {
-    async pollOnce() {
+  /** One tick over every Provider B match. Never throws; resolves to the number of consecutive failed ticks. */
+  return async function pollOnce() {
+    let ok = true;
+    try {
       const matches = await db
         .select({ id: providerMatch.providerMatchId })
         .from(providerMatch)
         .where(eq(providerMatch.provider, "provider-b"));
-      let ok = true;
-      for (const m of matches) ok = (await pollMatch(m.id)) && ok;
-      failures = ok ? 0 : failures + 1;
-    },
-    nextDelayMs: () => (failures === 0 ? intervalMs : Math.min(2000 * 2 ** (failures - 1), 30_000)),
+      for (const { id } of matches) ok = (await pollMatch(id)) && ok;
+    } catch (err) {
+      console.error("poll tick failed", err); // e.g. the database is down
+      ok = false;
+    }
+    failures = ok ? 0 : failures + 1;
+    return failures;
   };
 }

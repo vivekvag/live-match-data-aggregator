@@ -6,37 +6,33 @@ import { createProviderBPoller } from "./poll-provider-b.ts";
 import { registerReadRoutes } from "./read-routes.ts";
 import { registerWebhookRoutes } from "./webhook-routes.ts";
 
+export const aggregatorDefaults = {
+  providerBUrl: "http://localhost:4002",
+  pollIntervalMs: 2000,
+  primaryProvider: "provider-a",
+} as const;
+
 export type AggregatorOptions = {
   databaseUrl: string;
   providerBUrl?: string;
-  pollIntervalMs?: number;
   primaryProvider?: Provider;
 };
 
 export function createAggregator(options: AggregatorOptions) {
   const db = drizzle(options.databaseUrl, { casing: "snake_case" });
-  const http = Fastify().withTypeProvider<ZodTypeProvider>();
+  const http = Fastify({ bodyLimit: 64 * 1024 }).withTypeProvider<ZodTypeProvider>();
   http.setValidatorCompiler(validatorCompiler);
   http.setSerializerCompiler(serializerCompiler);
 
   http.get("/health", async () => ({ ok: true }));
-  const primaryProvider = options.primaryProvider ?? "provider-a";
+  const primaryProvider = options.primaryProvider ?? aggregatorDefaults.primaryProvider;
   registerReadRoutes(http, db, primaryProvider);
   registerWebhookRoutes(http, db, primaryProvider);
 
-  const poller = createProviderBPoller(
-    db,
-    primaryProvider,
-    options.providerBUrl ?? "http://localhost:4002",
-    options.pollIntervalMs ?? 2000,
-  );
-
   return {
     http,
-    /** One poll tick against Provider B. */
-    pollOnce: poller.pollOnce,
-    /** Delay before the next tick: the poll interval, or the backoff after a failed tick. */
-    nextPollDelayMs: poller.nextDelayMs,
+    /** One poll tick against Provider B; resolves to the number of consecutive failed ticks. */
+    pollOnce: createProviderBPoller(db, primaryProvider, options.providerBUrl ?? aggregatorDefaults.providerBUrl),
     close: async () => {
       await http.close();
       await db.$client.end();
