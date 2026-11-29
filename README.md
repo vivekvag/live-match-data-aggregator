@@ -33,6 +33,8 @@ AUTO_ADVANCE_MS=3000 npm run mock:b      # fake Provider B on :4002 (0 = advance
 npm run mock:a -- full-demo              # fake Provider A posts one scenario, then exits
 ```
 
+Fake A posts to `http://localhost:$PORT/webhooks/provider-a`; set `WEBHOOK_URL` to send elsewhere.
+
 ## Tests
 
 Tests use `TEST_DATABASE_URL` (default `postgres://postgres:postgres@localhost:5432/lma_test`) and create that database if it is missing.
