@@ -22,8 +22,8 @@ Ports taken? Set `PORT`, `PROVIDER_B_PORT` or `POSTGRES_PORT` before `up`.
 ## Run without Docker for the app (Node 24+)
 
 ```sh
-./run_local.sh        # Postgres in Docker, the three Node processes on the host in watch mode
-./run_local.sh down   # stop Postgres
+./run_local.sh        # Postgres in Docker, the three Node processes on the host; Ctrl+C stops the Node processes
+./run_local.sh down   # then stop Postgres
 npm test              # with Postgres up
 ```
 
