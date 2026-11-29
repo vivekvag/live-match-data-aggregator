@@ -2,23 +2,51 @@
 
 Ingests one cricket match (`match-1001`, India vs Australia) from a push provider (A) and a poll provider (B), stores both in Postgres, and serves one score and one commentary list. Provider A is the primary provider. See `DESIGN.md` for the why.
 
-Needs Node 24+, Docker, and curl.
-
-## Try it
+## Try it with Docker (only Docker and curl needed)
 
 ```sh
-./run_local.sh        # start everything, Ctrl+C stops the Node processes
+docker compose up --build             # Postgres, aggregator :3000, fake B :4002, fake A posts full-demo then exits
+docker compose run --rm test          # all tests, against the same Postgres
+docker compose down -v                # stop and wipe the database
+```
+
+Run a single scenario: `SCENARIO=worked-example docker compose up fake-a`.
+
+## Try it without Docker for the app (Node 24+)
+
+```sh
+./run_local.sh        # Postgres in Docker, Node processes on the host in watch mode; Ctrl+C stops them
 ./run_local.sh down   # stop Postgres
 ```
 
 The script creates `.env` from `config.example` on first run, starts Postgres, migrates, then runs the aggregator, fake Provider B (advances every 3 s) and fake Provider A (`full-demo`: 6 deliveries, 1 s apart).
 
+## Verify
+
 1. `watch -n 1 curl -s localhost:3000/matches/match-1001/score`: 94/2, 98/2, 104/2, then 104/3 after the review.
 2. `curl -s localhost:3000/matches/match-1001/commentary`: balls 12.3 to 12.6 in sequence order, 12.5 arrived late, 12.4 shows its corrected text.
 3. Replay one case: `npm run mock:a -- worked-example`. Scenarios: `ordered`, `duplicate`, `out-of-order`, `delayed-old-snapshot`, `correction`, `worked-example`, `full-demo` (in `src/mock-provider-a/scenarios/`).
-4. Ctrl+C, run `./run_local.sh` again: the stored score and commentary are still served.
+4. Restart (`docker compose restart aggregator`, or Ctrl+C and `./run_local.sh`): the stored score and commentary are still served.
 
 If port 5432 or 3000 is taken, edit `.env` (shell env wins over `.env`). All settings are in `config.example`.
+
+## Assumptions
+
+- One match, `match-1001`, seeded and mapped to `a-match-1001` and `b-match-1001`.
+- Correctness needs one Postgres database, not one process: every rule runs in a transaction under a per-match lock.
+- Runs, wickets and overs are taken from snapshots as given; nothing is computed from commentary. `overs`, `occurredAt` and `asOf` never decide what wins.
+- A webhook `200` means the delivery is committed. A provider retries on `503` or no reply with the same `deliveryId`.
+- No auth, no UI, no cloud deployment (the assignment does not ask for them).
+
+## Key design decisions
+
+Full reasoning in `DESIGN.md` and `docs/adr/`.
+
+- **Postgres + Drizzle** ([ADR 0002](docs/adr/0002-postgres-via-docker-compose.md), [0005](docs/adr/0005-drizzle-orm.md)): "apply only if strictly newer" is one conditional upsert, safe under concurrent writers.
+- **Fixed primary provider, no failover** ([ADR 0001](docs/adr/0001-fixed-primary-provider-no-failover.md)): clients see Provider A; B is stored under the same rules but not served. Sequences are never compared across providers.
+- **Per-match advisory lock** ([ADR 0004](docs/adr/0004-per-match-advisory-lock.md)): updates to one match run one at a time, different matches in parallel.
+- **Raw inbound log + precomputed client view** ([ADR 0003](docs/adr/0003-precomputed-client-view-and-raw-inbound-log.md)): every delivery and poll is stored with its outcome; reads serve one prebuilt row with an ETag.
+- **Two idempotency layers**: delivery id for push; snapshot and ball rules for repeated polls.
 
 ## Each component on its own
 

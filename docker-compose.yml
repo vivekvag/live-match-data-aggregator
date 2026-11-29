@@ -15,5 +15,50 @@ services:
       timeout: 3s
       retries: 30
 
+  # Migrates, then serves the read API and webhook on :3000 and polls fake B.
+  aggregator:
+    build: .
+    command: sh -c "node src/db/migrate.ts && node src/aggregator/main.ts"
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/lma
+      PROVIDER_B_URL: http://fake-b:4002
+    ports:
+      - "${PORT:-3000}:3000"
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  fake-b:
+    build: .
+    command: node src/mock-provider-b/main.ts
+    environment:
+      AUTO_ADVANCE_MS: 3000
+    ports:
+      - "${PROVIDER_B_PORT:-4002}:4002"
+
+  # Posts the full-demo scenario once the aggregator is healthy, then exits.
+  fake-a:
+    build: .
+    command: node src/mock-provider-a/main.ts ${SCENARIO:-full-demo}
+    environment:
+      WEBHOOK_URL: http://aggregator:3000/webhooks/provider-a
+    depends_on:
+      aggregator: { condition: service_healthy }
+    restart: "no"
+
+  # docker compose run --rm test
+  test:
+    build: .
+    profiles: [test]
+    command: npm test
+    environment:
+      TEST_DATABASE_URL: postgres://postgres:postgres@postgres:5432/lma_test
+    depends_on:
+      postgres: { condition: service_healthy }
+
 volumes:
   pgdata:
